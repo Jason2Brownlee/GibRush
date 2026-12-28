@@ -351,6 +351,8 @@ void() T_MissileTouch =
 	// don't do radius damage to the other, because all the damage
 	// was done in the impact
 	T_RadiusDamage (self, self.owner, 120, other);
+	if (GR_Active() && self.gr_gibs)
+		GR_GradeBlast(self);
 
 //	sound (self, CHAN_WEAPON, "weapons/r_exp3.wav", 1, ATTN_NORM);
 	self.origin = self.origin - 8*normalize(self.velocity);
@@ -757,6 +759,8 @@ PLAYER WEAPON USE
 
 void() W_SetCurrentAmmo =
 {
+	if (GR_Active())
+		GR_Loadout();
 	player_run ();		// get out of any weapon firing states
 
 	self.items = self.items - ( self.items & (IT_SHELLS | IT_NAILS | IT_ROCKETS | IT_CELLS) );
@@ -1261,9 +1265,19 @@ Called every frame so impulse events can be handled as well as possible
 */
 void() W_WeaponFrame =
 {
-	// GR: consume pack controls even during weapon cooldown.
-	if (GR_Active() && self.impulse >= 200 && self.impulse <= 206)
-		GR_PackImpulse();
+	// GR: swallow number keys and both cycle commands even on cooldown.
+	if (GR_Active())
+	{
+		if (self.impulse >= 200 && self.impulse <= 206)
+			GR_PackImpulse();
+		else if (self.impulse == 207)
+			GR_ToggleVoice();
+		else if ((self.impulse >= 1 && self.impulse <= 8) ||
+		         self.impulse == 10 || self.impulse == 12)
+			self.impulse = 0;
+		if (self.weapon != IT_ROCKET_LAUNCHER || self.ammo_rockets != 100)
+			W_SetCurrentAmmo();
+	}
 
 	if (time < self.attack_finished)
 		return;

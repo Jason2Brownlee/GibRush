@@ -497,7 +497,15 @@ void(string gibname, float dm) ThrowHead =
 	self.flags = self.flags - (self.flags & FL_ONGROUND);
 	self.avelocity = crandom() * '0 600 0';
 	if (GR_Active())
+	{
+		// Count one actual monster gib even if the debris budget is full.
+		if ((self.flags & FL_MONSTER) && self.gr_lethal_rocket)
+		{
+			self.gr_lethal_rocket.gr_gibs = self.gr_lethal_rocket.gr_gibs + 1;
+			self.gr_lethal_rocket = world;
+		}
 		GR_Head();
+	}
 };
 
 
@@ -546,7 +554,10 @@ void() PlayerDie =
 	self.view_ofs = '0 0 -8';
 	self.deadflag = DEAD_DYING;
 	if (GR_Active())
+	{
+		GR_MarkDeath();
 		self.gr_return_at = time + GR_RETURN_DELAY;
+	}
 	self.solid = SOLID_NOT;
 	self.flags = self.flags - (self.flags & FL_ONGROUND);
 	self.movetype = MOVETYPE_TOSS;

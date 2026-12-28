@@ -4,6 +4,7 @@ defs.qc
 subs.qc
 gibrush.qc
 gr_packs.qc
+gr_effects.qc
 fight.qc
 ai.qc
 combat.qc

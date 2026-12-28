@@ -44,7 +44,7 @@ float() GR_PackSize =
 	return n;
 };
 
-// Both launchers consume the same reserve. Keep the HUD and ammo in sync.
+// Keep the HUD and ammo in sync. Single-player is rockets only.
 void() GR_SpendRocket =
 {
 	if (GR_Active())
@@ -56,22 +56,23 @@ void() GR_SpendRocket =
 
 void() GR_Loadout =
 {
+	// Preserve keys, armor, suit, runes and powers. A weapon pickup can
+	// still fire map targets, but cannot leave a selectable second gun.
+	self.items = self.items - (self.items & (IT_AXE | IT_SHOTGUN |
+		IT_SUPER_SHOTGUN | IT_NAILGUN | IT_SUPER_NAILGUN |
+		IT_GRENADE_LAUNCHER | IT_LIGHTNING));
 	self.items = self.items | IT_ROCKET_LAUNCHER;
+	self.ammo_shells = self.ammo_nails = self.ammo_cells = 0;
 	self.weapon = IT_ROCKET_LAUNCHER;
 	self.ammo_rockets = 100;
 };
 
 // No restart, no new map entities. Reuse Quake's normal player initialization.
-// Carry weapons, their ammo and unspent keys. Discard armor and timed effects.
+// Carry unspent keys. GR_Loadout supplies the launcher on every return.
 void() GR_Respawn =
 {
 	SetNewParms();
-	parm1 = self.items & (IT_AXE | IT_SHOTGUN | IT_SUPER_SHOTGUN |
-		IT_NAILGUN | IT_SUPER_NAILGUN | IT_GRENADE_LAUNCHER |
-		IT_ROCKET_LAUNCHER | IT_LIGHTNING | IT_KEY1 | IT_KEY2);
-	parm4 = self.ammo_shells;
-	parm5 = self.ammo_nails;
-	parm7 = self.ammo_cells;
+	parm1 = self.items & (IT_KEY1 | IT_KEY2);
 
 	// A tossed head can still be spinning, underwater or mid-teleport.
 	self.velocity = self.avelocity = self.punchangle = '0 0 0';

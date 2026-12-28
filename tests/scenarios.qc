@@ -93,15 +93,38 @@ void() GR_TestReturn =
 	self.button0 = 1;
 	PlayerPreThink();
 	GR_Expect(!self.deadflag && self.health == 100, "automatic return failed");
+	GR_Expect(vlen(self.origin - '-650 0 24') < 1 && self.angles_y == 123, "wrong resurrection point");
+	GR_Expect(!self.gr_rebuild, "repeated resurrection");
 	GR_Expect(self.weapon == IT_ROCKET_LAUNCHER && self.currentammo == 100, "bad respawn loadout");
-	GR_Expect((self.items & IT_KEY1) && (self.items & IT_NAILGUN), "key or weapon lost");
-	GR_Expect(self.ammo_nails == 37 && !self.armorvalue, "ammo or armor reset");
+	GR_Expect((self.items & IT_KEY1) && !(self.items & IT_NAILGUN), "key or weapon lock lost");
+	GR_Expect(self.gr_echo == 1 && !self.gr_pending, "missing resurrection or stale award");
+	self.gr_echo_at = time;
+	GR_EffectsFrame();
+	GR_Expect(self.gr_echo == 2, "missing second scream");
+	self.gr_echo_at = time;
+	GR_EffectsFrame();
+	GR_Expect(!self.gr_echo && self.health == 100, "resurrection did not finish");
+	GR_Expect(!self.ammo_nails && !self.armorvalue, "ammo or armor reset");
 	GR_Expect(total_monsters == 2 * GR_PackSize() + 2, "packs generated twice");
 	GR_Expect(killed_monsters == test_kills, "map reset");
 	T_Damage(self, world, world, 200);
 	GR_Expect(self.health == 100, "no spawn grace");
 	GR_Expect(gr_live > 0 && self.gr_report_pending, "lost debris or return report");
 	GR_Expect(gr_oldest.gr_expires == test_first_deadline, "respawn replaced old debris");
+	// Reject a hazard and an occupied fallback, then try the older footprint.
+	self.gr_steps = 2;
+	self.gr_recent = find(world, targetname, "guard").origin;
+	self.gr_previous = '-850 0 24';
+	self = spawn();
+	self.classname = "trigger_hurt";
+	setsize(self, '-32 -32 -24', '32 32 40');
+	setorigin(self, test_player.origin);
+	self = test_player;
+	GR_Expect(GR_ReturnHere() && self.origin_x == -850, "unsafe return");
+	self.gr_steps = 0;
+	setorigin(self, '-256 0 25');
+	GR_Expect(!GR_ReturnHere() && self.origin_x == -256, "entrance fallback failed");
+	remove(find(world, classname, "trigger_hurt"));
 	// One ordinary relay and one real teleport touch. Duplicate notifications
 	// before the timer fires must still generate just one pack per original.
 	test_guard = find(world, targetname, "guard");
@@ -144,8 +167,32 @@ void() GR_TestRun =
 	PutClientInServer();
 	self.flags = self.flags | FL_NOTARGET;
 	GR_Expect(self.weapon == IT_ROCKET_LAUNCHER && self.currentammo == 100, "bad starting loadout");
-	// Dispatch all seven impulses through the normal weapon-frame entry.
+	GR_Expect(!(self.items & (IT_AXE | IT_SHOTGUN)), "starting guns");
+	self.items = self.items | IT_NAILGUN;
+	self.weapon = IT_NAILGUN;
+	self.ammo_nails = 50;
+	W_SetCurrentAmmo();
+	GR_Expect(!(self.items & IT_NAILGUN) && !self.ammo_nails && self.weapon == IT_ROCKET_LAUNCHER, "pickup changed weapon");
+	for (n = 1; n <= 12; n = n + 1)
+	{
+		if (n != 9 && n != 11)
+		{
+			self.impulse = n;
+			W_WeaponFrame();
+			GR_Expect(!self.impulse && self.weapon == IT_ROCKET_LAUNCHER, "weapon switching");
+		}
+	}
+	GR_Expect(!GR_Award(3) && GR_Award(4) == "gibrush/excellent.wav", "four-gib tier");
+	GR_Expect(GR_Award(6) == "gibrush/impressive.wav" && GR_Award(8) == "gibrush/perfect.wav", "middle tiers");
+	GR_Expect(GR_Award(10) == "gibrush/voc_holyshit.wav", "top tier");
+	// Dispatch pack and voice controls even while firing.
 	self.attack_finished = time + 1;
+	self.impulse = 207;
+	W_WeaponFrame();
+	GR_Expect(self.gr_muted && !self.impulse, "mute failed");
+	self.impulse = 207;
+	W_WeaponFrame();
+	GR_Expect(!self.gr_muted, "unmute failed");
 	for (n = 1; n <= 6; n = n + 1)
 	{
 		self.impulse = 200 + n;
@@ -197,6 +244,22 @@ void() GR_TestRun =
 	other = grunt;
 	T_MissileTouch();
 	GR_Expect(killed_monsters == size, "direct hit or splash failed");
+	GR_Expect(rocket.gr_gibs == size, "counted pieces instead of gibbed monsters");
+	GR_Expect(test_player.gr_pending == size || (size < 4 && !test_player.gr_pending), "bad call queue");
+	self = test_player;
+	GR_EffectsFrame();
+	GR_Expect(!self.gr_call_ready, "announcer spoke before blast ended");
+	self.gr_call_at = time;
+	GR_EffectsFrame();
+	if (size >= 4)
+	{
+		GR_Expect(self.gr_call_ready > time && !self.gr_pending, "award did not play");
+		GR_GradeBlast(rocket);
+		GR_Expect(!self.gr_pending, "announcer cooldown ignored");
+	}
+	else
+		GR_Expect(!self.gr_call_ready, "announced one kill");
+	self = rocket;
 	GR_Expect(grunt.health == -99 && grunt.solid == SOLID_NOT, "grunt did not gib");
 	GR_Expect(gr_live == size * 7 || gr_live == GR_BURST_LIMIT, "wrong gib count");
 
@@ -210,6 +273,8 @@ void() GR_TestRun =
 	GR_Expect(self.health == 80, "self damage multiplied");
 	self.items = self.items | key.items | IT_NAILGUN;
 	self.ammo_nails = 37;
+	setorigin(self, '-650 0 24');
+	self.v_angle_y = 123;
 	T_Damage(self, world, world, 200);
 	GR_Expect(self.deadflag && self.health <= 0, "player cannot die");
 	self = timer;

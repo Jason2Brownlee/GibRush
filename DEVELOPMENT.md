@@ -1,5 +1,20 @@
 # Working on Gib Rush
 
+## 0.4.0 rockets, resurrection and announcer
+
+[gr_effects.qc](src/gr_effects.qc) holds the resurrection sequence and voice cues. `GR_Rebirth` plays Quake's telefrag sample and the first scream, emits a teleport splash, nudges the view and sets a cosmetic damage flash. `GR_EffectsFrame` adds the quieter screams after 0.11 and another 0.16 seconds, using channels 5 and 6, then repeats the blood rain. The player keeps aiming and takes no actual damage from these effects.
+
+`T_Damage` tags a monster's lethal player rocket. `ThrowHead` credits that rocket once before the debris cap applies. `T_MissileTouch` grades the blast after direct and splash damage. Only gib deaths count. The announcer uses channel 7, waits 0.32 seconds for the explosion and skips calls during death and the resurrection sequence. Adjust tiers in `GR_Award` and spacing in `GR_CALL_GAP`. Impulse 207 toggles the player's map-local mute flag and cancels any pending line.
+
+`W_WeaponFrame` consumes selection and cycle impulses. `W_SetCurrentAmmo` reapplies `GR_Loadout` after pickups so the map can still run pickup triggers without giving the player a second gun. These changes only apply to solo play.
+
+The manifest in [scripts/project.py](scripts/project.py) installs the four original [OpenArena WAVs and their notices](sound/gibrush/SOURCE.txt) alongside the compiled mod. Keep the sound directory with the project when testing or distributing it.
+
+## 0.3.0 resurrection
+
+`GR_MarkDeath` saves the fatal hit position and view yaw before corpse physics. `GR_Footstep` remembers two dry, grounded positions at least 64 units apart. Once `PutClientInServer` restores the player hull, `GR_ReturnHere` tries the death site, those footprints, then the level entrance. It rejects large drops, occupied space, liquids, moving floors and several dangerous trigger types. A clear floor can still be in the path of a crusher or a projectile.
+
+
 ## 0.2.0 population reports, ambushes and persistent gibs
 
 Start a fresh map after upgrading. The new fields track the original population, pending ambushes and a queue of expiring gibs. The mod needs no extra engine settings.
@@ -27,12 +42,12 @@ Start with the constants at the top of [gibrush.qc](src/gibrush.qc). Search for 
 | [monsters.qc](src/monsters.qc), [shalrath.qc](src/shalrath.qc) | Mark eligible walkers, start vores with other walkers, count each fish once in solo play |
 | [client.qc](src/client.qc) | Place packs once, equip the launcher, replace solo restart and handle the return timer |
 | [player.qc](src/player.qc) | Start the death timer, free the solo debug variable and route heads and chunks through shared limits |
-| [weapons.qc](src/weapons.qc), [items.qc](src/items.qc) | Fire rate, shared ammo, weapon selection, pickup behavior and impulses 200–206 |
+| [weapons.qc](src/weapons.qc), [items.qc](src/items.qc) | Fire rate, rocket lock, pickup behavior and impulses 200–207 |
 | [combat.qc](src/combat.qc) | Boost direct and splash damage, force gib thresholds on lethal rockets and check respawn protection |
 | [triggers.qc](src/triggers.qc) | Queue an ambush after a walker teleports |
 | [world.qc](src/world.qc) | Expire debris from the oldest end of the queue in StartFrame |
 | [defs.qc](src/defs.qc) | Declare droptofloor with zero arguments and allow multi-string bprint and centerprint calls |
-| [progs.src](src/progs.src) | Compile both new modules after subs.qc |
+| [progs.src](src/progs.src) | Compile the three Gib Rush modules after subs.qc |
 
 ## Placement and map logic
 
@@ -56,7 +71,6 @@ Each successful copy increases `total_monsters`. For a pack added after sign-on,
 - A lethal boosted hit sets monster health to -99 before the stock kill path. Quake still handles kill counts, targets and each monster's death routine. Real Quad is a separate multiplier. The rocket boost leaves player damage and shootable switches alone.
 - Each usual three-chunk death can produce six loose pieces plus a head. The queue holds up to 256 active pieces for 180 seconds of game time. At capacity, `GR_DropOldest` frees a slot for each new piece. Pieces beyond 28 in one server frame are skipped. Tune `GR_DEBRIS_LIMIT`, `GR_GIB_LIFE` and `GR_BURST_LIMIT` in `src/gibrush.qc`. Only queue code should remove tracked pieces. A gibbed player's head is the player entity and must never be removed.
 - `temp1` was a death-animation debug override. In single-player it selects pack size at map load. Use `PACK=0` to try changes to `GR_DEFAULT_PACK`. A pack of one leaves the other mod rules active.
-- The player returns at the map start. A one-way gate or custom scripted encounter can make a return trip awkward or impossible. Check those cases before considering a checkpoint system. Use a fresh map after code changes.
 
 ## Build and verify
 
@@ -66,12 +80,12 @@ The optional `make compiler` target builds the pinned [FTEQCC source](https://de
 
 `make test` needs QuakeSpasm and the full game data. It makes a temporary game directory, links your id1 folder, generates a flat collision-only map and compiles [scenarios.qc](tests/scenarios.qc) into a separate test binary. It starts a dedicated process with listening disabled by the test configuration. Two inactive player slots let physics advance. The script drives the first slot with solo rules, checks packs of 1, 4 and 6 and exits. Test code never enters a release.
 
-The scenarios cover hull overlap, a nearby key, a named guard, a simulated holding pad and teleport touch, duplicate triggers, updated population totals, direct and splash kills, an exactly lethal ogre hit, ordinary self-damage, held-fire respawn, retained inventory, transition key removal and debris recycling and expiry. The expiry check advances the cleanup time directly. The tests simulate key ownership and rocket impact. They do not exercise input, rendering, campaign puzzles or a real network connection.
+The scenarios cover hull overlap, a nearby key, a named guard, a simulated holding pad and teleport touch, duplicate triggers, updated population totals, direct and splash kills, an exactly lethal ogre hit, ordinary self-damage, held-fire respawn, retained keys, weapon lock, award tiers, mute, cooldown, scream sequencing, transition key removal and debris recycling and expiry. The expiry check advances the cleanup time directly. The tests simulate key ownership and rocket impact. They do not exercise input, rendering, campaign puzzles or a real network connection.
 
 For a manual pass on a new build, try the following.
 
-1. Run `make run MAP=e1m1 SKILL=1 PACK=4`. Fire through the first group. Check the center and console counts and the ammo display and try switching away and back with 7.
-2. Pick up a key, open a route and die while holding fire. Check the entrance, surviving key, kill total, opened route and brief protection. Try `kill` too.
+1. Run `make run MAP=e1m1 SKILL=1 PACK=4`. Fire through the first group. Check the center and console counts and the ammo display and try switching with number keys and the mouse wheel. Confirm the launcher stays equipped. Try a four-gib hit with the announcer on and off.
+2. Pick up a key, open a route and die while holding fire. Check your location, facing, scream, blood shower, surviving key, kill total and brief protection. Try a lava death to check the fallback. Try `kill` too.
 3. Use `impulse 200` during a crowd fight and a few seconds later. Check that the first gibs survive a death and that the recycled count rises as the queue fills. Check a quiet area again after three minutes of game time. Look for blocked doors, stuck packs, missing items and actual packet overflow messages.
 4. Save and reload mid-fight. Finish a level and check the next map. Try E1M7 and the final map for scripted boss progression.
 
@@ -101,4 +115,4 @@ These are synthetic server checks. The macOS app, campaign routes, audiovisual r
 
 `make snapshot` creates a clean source project from the working tree, including uncommitted code. Upload that ZIP with the map, skill, pack size, observations and desired change. It omits your local paths, PAKs, saves, compiler and build results. Extend the file list in [scripts/project.py](scripts/project.py) if you add another kind of file.
 
-For a release, change `VERSION` in the Makefile and update the player notes. `make release` writes the version into the packaged readme. It also appends a GitHub link when the checkout has a GitHub origin. With a different remote, set `REPO_URL` in local.mk or on the command line. Verify the ZIP before posting. No publishing is automated.
+For release steps, see [README.md](README.md#release). The release target adds the Makefile version to `readme.txt`. The mod homepage is in both READMEs.

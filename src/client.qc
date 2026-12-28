@@ -386,6 +386,8 @@ void() ClientKill =
 {
 	bprint (self.netname);
 	bprint (" suicides\n");
+	if (GR_Active() && !self.deadflag)
+		GR_MarkDeath();
 	set_suicide_frame ();
 	self.modelindex = modelindex_player;
 	self.frags = self.frags - 2;	// extra penalty
@@ -542,6 +544,15 @@ void() PutClientInServer =
 		spawn_tfog (self.origin + v_forward*20);
 	}
 
+	// A checked return must never telefrag a bystander at the entrance.
+	if (self.gr_rebuild)
+	{
+		self.gr_rebuild = FALSE;
+		if (!GR_ReturnHere())
+			spawn_tdeath(self.origin, self);
+		GR_Rebirth();
+		return;
+	}
 	spawn_tdeath (self.origin, self);
 };
 
@@ -1131,6 +1142,11 @@ void() PlayerPostThink =
 	if (self.deadflag)
 		return;
 		
+	if (GR_Active())
+	{
+		GR_Footstep();
+		GR_EffectsFrame();
+	}
 	if (self.gr_report_pending)
 		GR_SpawnReport();
 

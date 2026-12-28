@@ -184,7 +184,10 @@ void(entity targ, entity inflictor, entity attacker, float damage) T_Damage=
 		// GR: force the native gib branch even on a just-lethal hit.
 		// Keep Killed(), death targets, counters and special deaths intact.
 		if (gr_rocket)
+		{
 			targ.health = -99;
+			targ.gr_lethal_rocket = inflictor;
+		}
 		Killed (targ, attacker);
 		return;
 	}

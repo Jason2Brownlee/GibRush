@@ -257,3 +257,71 @@ void(entity source) GR_QueueAmbush =
 	timer.nextthink = time + 0.05;
 	source.gr_ticket = timer;
 };
+
+// Gib Rush | Rebuild the player where the fatal hit landed, before the
+// corpse or a detached head has had a chance to move. Keep two previously
+// visited spots to avoid guessing which side of a wall the player was on.
+.vector gr_fatal, gr_recent, gr_previous;
+.float gr_facing, gr_steps, gr_rebuild;
+
+void() GR_Footstep =
+{
+	if (!(self.flags & FL_ONGROUND) || self.groundentity != world || self.waterlevel)
+		return;
+	if (self.gr_steps && vlen(self.origin - self.gr_recent) < 64)
+		return;
+	self.gr_previous = self.gr_recent;
+	self.gr_recent = self.origin;
+	if (self.gr_steps < 2)
+		self.gr_steps = self.gr_steps + 1;
+};
+
+void() GR_MarkDeath =
+{
+	self.gr_fatal = self.origin;
+	self.gr_facing = self.v_angle_y;
+	self.gr_rebuild = TRUE;
+};
+
+// Called with the full player hull restored. setorigin and droptofloor
+// relink without firing touches. Reject actors, moving floors and liquids.
+float(vector pos) GR_ReturnFloor =
+{
+	setorigin(self, pos + '0 0 1');
+	if (!droptofloor() || self.groundentity != world)
+		return FALSE;
+	if (fabs(self.origin_z - pos_z) > 48 || !checkbottom(self))
+		return FALSE;
+	if (pointcontents(self.origin) != CONTENT_EMPTY ||
+	    pointcontents(self.origin - '0 0 23') != CONTENT_EMPTY)
+		return FALSE;
+	if (GR_InTrigger(self, "trigger_hurt") || GR_InTrigger(self, "trigger_teleport") ||
+	    GR_InTrigger(self, "trigger_changelevel"))
+		return FALSE;
+	return TRUE;
+};
+
+float() GR_ReturnHere =
+{
+	local vector entrance;
+	local float ok;
+
+	entrance = self.origin;
+	ok = GR_ReturnFloor(self.gr_fatal);
+	if (!ok && self.gr_steps)
+		ok = GR_ReturnFloor(self.gr_recent);
+	if (!ok && self.gr_steps > 1)
+		ok = GR_ReturnFloor(self.gr_previous);
+	if (!ok)
+	{
+		setorigin(self, entrance);
+		self.flags = self.flags - (self.flags & FL_ONGROUND);
+		self.groundentity = world;
+		self.gr_steps = 0;
+		return FALSE;
+	}
+	self.angles = '0 0 0';
+	self.angles_y = self.gr_facing;
+	self.v_angle = self.angles;
+	return TRUE;
+};

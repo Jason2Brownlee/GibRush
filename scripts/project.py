@@ -16,6 +16,21 @@ QUAKE_DIR = Path(os.environ["QUAKE_DIR"]).expanduser().resolve()
 SOURCE = sorted((ROOT / "src").glob("*.qc")) + [ROOT / "src/progs.src"]
 
 
+SOUNDS = [ROOT / "sound/gibrush" / name for name in (
+    "excellent.wav", "impressive.wav", "perfect.wav", "voc_holyshit.wav",
+    "credits.txt", "GPL-2.txt", "openarena-copyright.txt", "SOURCE.txt",
+)]
+
+
+def install_sounds(folder):
+    for source in SOUNDS:
+        target = folder / source.relative_to(ROOT)
+        if target.is_symlink() or target.parent.is_symlink() or (folder / "sound").is_symlink():
+            raise SystemExit("Refusing to install sounds through a symlink.")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+
+
 def executable(name):
     value = shutil.which(os.path.expanduser(name))
     if value:
@@ -63,9 +78,10 @@ def compile_game(folder=BUILD, scenario=None):
         if offset < 0 or count < 0 or offset + stride * count > len(data):
             raise SystemExit("Invalid progs.dat section bounds.")
     for line in report.splitlines():
-        if "warning" in line.lower() and line.startswith(("gr_packs.qc", "gibrush.qc", "scenarios.qc")):
+        if "warning" in line.lower() and line.startswith(("gr_packs.qc", "gr_effects.qc", "gibrush.qc", "scenarios.qc")):
             print(line)
     print(f"Built {dat} ({len(data):,} bytes). Compiler output in {log}", flush=True)
+    install_sounds(folder)
     return dat
 
 
@@ -106,6 +122,7 @@ def run():
         raise SystemExit("Refusing to overwrite a symlink in gibrush-dev.")
     game.mkdir(exist_ok=True)
     shutil.copyfile(BUILD / "progs.dat", game / "progs.dat")
+    install_sounds(game)
     args = engine_args(binary, QUAKE_DIR, game.name)
     args += ["-window", "-width", "1280", "-height", "720", "+deathmatch", "0",
              "+coop", "0", "+skill", skill, "+temp1", pack, "+map", name]
@@ -135,7 +152,7 @@ def package(project):
     folder.mkdir(exist_ok=True)
     kind = "project-" if project else ""
     archive = folder / f"gibrush-{kind}{VERSION}.zip"
-    files = list(SOURCE)
+    files = list(SOURCE) + SOUNDS
     if project:
         files.extend(ROOT / f for f in ("README.md", "DEVELOPMENT.md", "Makefile",
                                          "local.mk.example", ".gitignore", "readme.txt"))

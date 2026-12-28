@@ -173,6 +173,8 @@ void() worldspawn =
 {
 	lastspawn = world;
 	InitBodyQue ();
+	if (GR_Active())
+		GR_PrecacheVoice();
 
 // custom map attributes
 	if (self.model == "maps/e1m8.bsp")

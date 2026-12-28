@@ -1,0 +1,22 @@
+Gib Rush announcer recordings
+
+Voice by Fuzztooth (mancubus.net), copyright 2008 Fuzztooth.
+OpenArena Team, copyright 2005-2012. https://openarena.ws/
+Thank you to Fuzztooth and the OpenArena contributors.
+
+The four unmodified, editable PCM WAVs and credits.txt here are from
+OpenArena 0.8.1, baseoa/pak6-misc.pk3, sound/feedback/
+    excellent.wav
+    impressive.wav
+    perfect.wav
+    voc_holyshit.wav
+
+Distribution source
+https://packages.debian.org/trixie/openarena-081-misc
+https://deb.debian.org/debian/pool/main/o/openarena-misc/openarena-081-misc_0.8.5split-15_all.deb
+https://deb.debian.org/debian/pool/main/o/openarena-misc/openarena-misc_0.8.5split.orig.tar.bz2
+
+The recordings are distributed under the GNU General Public License,
+version 2 or later, without warranty. See GPL-2.txt and the upstream
+notices in openarena-copyright.txt. This notice applies to the audio
+in this directory. Quake's original game data is not included.
