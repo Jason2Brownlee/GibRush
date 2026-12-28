@@ -1,0 +1,13 @@
+/build/
+/dist/
+/.tools/
+/local.mk
+*.dat
+*.lno
+*.log
+*.sav
+*.dem
+*.pak
+*.zip
+.DS_Store
+__pycache__/

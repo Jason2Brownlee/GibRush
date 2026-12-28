@@ -1,0 +1,9 @@
+# Copy to local.mk and edit. Leave paths unquoted, including any spaces.
+QUAKE_DIR = $(HOME)/Games/Quake
+# QUAKE = $(QUAKE_DIR)/QuakeSpasm-SDL2.app
+# QUAKE = /Applications/QuakeSpasm.app/Contents/MacOS/QuakeSpasm
+# QCC = /opt/homebrew/bin/fteqcc
+# REPO_URL = https://github.com/OWNER/REPOSITORY
+MAP = e1m1
+SKILL = 1
+PACK = 4

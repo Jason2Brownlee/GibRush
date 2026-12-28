@@ -1,0 +1,104 @@
+# Working on Gib Rush
+
+## 0.2.0 population reports, ambushes and persistent gibs
+
+Start a fresh map after upgrading. The new fields track the original population, pending ambushes and a queue of expiring gibs. The mod needs no extra engine settings.
+
+`GR_PlacePacks` records the skill-filtered `total_monsters` as `gr_normal` before adding copies. `GR_Percent` rounds the ratio of the current total to that baseline to a whole percentage. On a zero-monster map the report omits the percentage. `PutClientInServer` requests a report and `PlayerPostThink` sends it once on the first playable frame, after sign-on clears the client's message buffer. The console and `impulse 200` share `GR_ReportPopulation`.
+
+## 0.1.1 pack controls
+
+`W_WeaponFrame` handles impulses 200–206 before the attack cooldown. The status command (200) prints the current and next pack sizes. Impulses 201–206 set the next pack size using the existing `temp1` variable. `GR_PlacePacks` records the initial setting in `gr_map_pack` once per map. The server processes impulses when play resumes, so wait for the confirmation before restarting a map. The tests exercise all seven impulses during weapon cooldown.
+
+## 0.1.0 baseline
+
+The starting point is the supplied `progs106.zip`. Its SHA-256 is
+`73fed47f2a1cc1f70acd29e72ed0b7304d2aef819275b3cd86de4c59adb855ef`.
+The original binary is excluded. The project retains the 1.06 sources, including the files outside the original compile list. [src/progs.src](src/progs.src) defines the build order. The supplied ZIP had no license file. This project makes no new licensing claim over id Software’s code. Review the distribution terms before publishing.
+
+## Where to edit
+
+Start with the constants at the top of [gibrush.qc](src/gibrush.qc). Search for `GR_` and `gr_` in the original files to follow the calls. Keep changes to stock files small so future revisions can be compared with the 1.06 source.
+
+| File | Changes |
+| --- | --- |
+| [gibrush.qc](src/gibrush.qc) | Single-player settings, shared rocket reserve, respawn, debris accounting and console statistics |
+| [gr_packs.qc](src/gr_packs.qc) | Placement tests, copies, delayed ambushes and updates to the kill total |
+| [monsters.qc](src/monsters.qc), [shalrath.qc](src/shalrath.qc) | Mark eligible walkers, start vores with other walkers, count each fish once in solo play |
+| [client.qc](src/client.qc) | Place packs once, equip the launcher, replace solo restart and handle the return timer |
+| [player.qc](src/player.qc) | Start the death timer, free the solo debug variable and route heads and chunks through shared limits |
+| [weapons.qc](src/weapons.qc), [items.qc](src/items.qc) | Fire rate, shared ammo, weapon selection, pickup behavior and impulses 200–206 |
+| [combat.qc](src/combat.qc) | Boost direct and splash damage, force gib thresholds on lethal rockets and check respawn protection |
+| [triggers.qc](src/triggers.qc) | Queue an ambush after a walker teleports |
+| [world.qc](src/world.qc) | Expire debris from the oldest end of the queue in StartFrame |
+| [defs.qc](src/defs.qc) | Declare droptofloor with zero arguments and allow multi-string bprint and centerprint calls |
+| [progs.src](src/progs.src) | Compile both new modules after subs.qc |
+
+## Placement and map logic
+
+Quake filters map entities by difficulty. Each surviving walker marks itself after its stock floor check. On the first call to `PutClientInServer`, the map items have settled and the engine has yet to send the kill total. This is the window for adding monsters. Solo items schedule their drop at 0.15 seconds, safely inside the second 0.1-second settling frame. Scheduling at exactly 0.2 can round past that frame and leave a key vulnerable to an early clone. The saved `gr_placed` flag prevents a second pass on death.
+
+The placement code tries 16 positions on two rings sized to the monster. It traces from the original and drops a probe with the same bounding box. It checks ground support, step height, floor contents, items, player start clearance, teleporters and hurt triggers. A failed probe is reused, then removed. The map has a shared budget of 192 extras. Initial packs allocate in entity order. Later ambushes draw from the remainder. Kills never replenish this budget.
+
+A successful probe receives the original's precached model, attack functions, movement functions, health and ambush bits. It starts standing. Only the original can walk its patrol or fire a map target. Initial placement skips named monsters, those with non-patrol targets or kill targets, and those waiting on a teleport pad. Calling a monster constructor here would attempt to precache during play.
+
+### Triggered walkers
+
+`monster_use` queues a pack when a player successfully wakes a monster through a map target. `teleport_touch` queues one at the arrival point. A short-lived timer runs `GR_AmbushThink` after the trigger code has finished so that placement cannot overwrite a rocket's active `findradius` chain. It checks that the original is still a live walker and still owns the timer. A walker on a teleport pad can try again on arrival.
+
+`gr_ticket` merges simultaneous events. `gr_packed` prevents repeat packs, and only originals have `gr_seed_health`. Copies get the original's starting health and can join its attack. Placement keeps clear of both the player and the entrance. Opening a door alone does not invoke either hook.
+
+Each successful copy increases `total_monsters`. For a pack added after sign-on, `svc_updatestat` sends the new `STAT_TOTALMONSTERS` to the client. The original `Killed` path counts each death. No kill is awarded for placing a copy.
+
+## Combat and limits
+
+- The launcher fires every 0.55 seconds. The multiplier is applied inside `T_Damage` after the stock radius and distance checks. QuakeC assignment can bind more tightly than logical AND. Keep the parentheses around the whole `gr_rocket` expression.
+- A lethal boosted hit sets monster health to -99 before the stock kill path. Quake still handles kill counts, targets and each monster's death routine. Real Quad is a separate multiplier. The rocket boost leaves player damage and shootable switches alone.
+- Each usual three-chunk death can produce six loose pieces plus a head. The queue holds up to 256 active pieces for 180 seconds of game time. At capacity, `GR_DropOldest` frees a slot for each new piece. Pieces beyond 28 in one server frame are skipped. Tune `GR_DEBRIS_LIMIT`, `GR_GIB_LIFE` and `GR_BURST_LIMIT` in `src/gibrush.qc`. Only queue code should remove tracked pieces. A gibbed player's head is the player entity and must never be removed.
+- `temp1` was a death-animation debug override. In single-player it selects pack size at map load. Use `PACK=0` to try changes to `GR_DEFAULT_PACK`. A pack of one leaves the other mod rules active.
+- The player returns at the map start. A one-way gate or custom scripted encounter can make a return trip awkward or impossible. Check those cases before considering a checkpoint system. Use a fresh map after code changes.
+
+## Build and verify
+
+Run `make build` and inspect `build/compile.log`. A compiler error or incompatible binary header fails the build. The 1996 sources produce existing warnings, including unused locals, missing return values and callback signatures. Compare new warnings with a previous build.
+
+The optional `make compiler` target builds the pinned [FTEQCC source](https://deb.debian.org/debian/pool/main/f/fteqcc/) locally. Set `QCC` to bypass downloading. The toolchain uses a C compiler, zlib, curl, tar and shasum or sha256sum.
+
+`make test` needs QuakeSpasm and the full game data. It makes a temporary game directory, links your id1 folder, generates a flat collision-only map and compiles [scenarios.qc](tests/scenarios.qc) into a separate test binary. It starts a dedicated process with listening disabled by the test configuration. Two inactive player slots let physics advance. The script drives the first slot with solo rules, checks packs of 1, 4 and 6 and exits. Test code never enters a release.
+
+The scenarios cover hull overlap, a nearby key, a named guard, a simulated holding pad and teleport touch, duplicate triggers, updated population totals, direct and splash kills, an exactly lethal ogre hit, ordinary self-damage, held-fire respawn, retained inventory, transition key removal and debris recycling and expiry. The expiry check advances the cleanup time directly. The tests simulate key ownership and rocket impact. They do not exercise input, rendering, campaign puzzles or a real network connection.
+
+For a manual pass on a new build, try the following.
+
+1. Run `make run MAP=e1m1 SKILL=1 PACK=4`. Fire through the first group. Check the center and console counts and the ammo display and try switching away and back with 7.
+2. Pick up a key, open a route and die while holding fire. Check the entrance, surviving key, kill total, opened route and brief protection. Try `kill` too.
+3. Use `impulse 200` during a crowd fight and a few seconds later. Check that the first gibs survive a death and that the recycled count rises as the queue fills. Check a quiet area again after three minutes of game time. Look for blocked doors, stuck packs, missing items and actual packet overflow messages.
+4. Save and reload mid-fight. Finish a level and check the next map. Try E1M7 and the final map for scripted boss progression.
+
+A developer warning about exceeding the original 1,024-byte packet size can appear on large fights. QuakeSpasm's local limit is higher. An actual overflow, missing actors or a slowdown warrants a smaller pack and a report with map, skill, engine version and location.
+
+## 0.2.0 test record
+
+Linux checks used FTEQCC and an instrumented QuakeSpasm 0.97.0 server with synthetic maps and placeholder models. The QuakeC code ran in the engine's VM with server physics and message writing enabled.
+
+- Pack sizes 1, 4 and 6 passed. At size 4 the synthetic map started with 4 originals and 6 extras. The relay and teleporter each added 3. The two client stat messages carried totals of 13 and 16.
+- With 295 monsters in one visible area, 11 waves of 24 kills filled the 256-piece queue and recycled older debris. The largest observed local update was 4,698 bytes.
+- In a separate run with held fire, the entry and respawn messages reported 270 monsters, 346% of normal (78 originals plus 192 extras). Keys and kills survived respawn. The largest observed local update was 6,048 bytes.
+
+These fixtures do not cover the macOS renderer, campaign scripts, saves or every map's packet load.
+
+## Historical prototype test record
+
+The 0.1.0 build was checked on Linux with FTEQCC 20251105 and an instrumented QuakeSpasm 0.97.0 server. The fixture supplied a flat BSP and placeholder model bounds. It used the engine’s QuakeC interpreter, collision, physics and entity message writer. No retail game assets were available.
+
+- The three automated pack sizes passed. A direct hit killed the grunt group. An exactly lethal hit gibbed the ogre. The debris counter returned to zero.
+- In a separate stress run, 103 map monsters plus 192 extras shared one visible area. Four bursts of 24 kills reached the 72-piece cap. The largest measured local update was 3,562 bytes.
+- A simulation using the compiled release with 270 monsters, ten walker types and held fire exercised real projectile travel and key pickup. The player died with 27 kills and returned with the same kill count and key. The largest measured local update was 4,030 bytes.
+
+These are synthetic server checks. The macOS app, campaign routes, audiovisual result, save/load behavior and performance on community maps still need playtesting.
+
+## Publish or continue in another chat
+
+`make snapshot` creates a clean source project from the working tree, including uncommitted code. Upload that ZIP with the map, skill, pack size, observations and desired change. It omits your local paths, PAKs, saves, compiler and build results. Extend the file list in [scripts/project.py](scripts/project.py) if you add another kind of file.
+
+For a release, change `VERSION` in the Makefile and update the player notes. `make release` writes the version into the packaged readme. It also appends a GitHub link when the checkout has a GitHub origin. With a different remote, set `REPO_URL` in local.mk or on the command line. Verify the ZIP before posting. No publishing is automated.
