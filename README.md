@@ -2,6 +2,8 @@
 
 A single-player Quake mod by [Jason Brownlee](https://jasonbrownlee.me/).
 
+![Gib Rush](images/GibRush-Title.jpg)
+
 Remember that ogre on the other side of the bridge? Now he has friends. You've got one weapon. A rocket launcher that never runs dry.
 
 Gib Rush packs the original Quake levels with more monsters. Hunt down the keys, find the secrets and blast your way to the exit. Even the monsters teleporting in behind you can bring a whole pack.
@@ -85,9 +87,18 @@ Gib Rush is based on QuakeC 1.06 by id Software. Copy [local.mk.example](local.m
 | Command | Action |
 | --- | --- |
 | `make build` | Compile the mod |
-| `make run` | Build and play with packs of up to six by default |
+| `make run` | Build and test in a 1280 × 720 window |
+| `make play` | Build and play fullscreen at 1920 × 1080 with a 60 FPS cap |
 | `make test` | Run the gameplay tests |
 | `make snapshot` | Zip the source repository |
+
+## Playing and recording on macOS
+
+Run `make play` from the project directory. It uses the same QuakeSpasm paths, map, skill and pack settings as `make run`. Try `make play MAP=start` for the episode selection hub or `make play MAP=e1m2 SKILL=2 PACK=6` to jump into a fight.
+
+QuakeSpasm may fall back to a saved video mode if your display lacks 1080p at 60 Hz. Check the actual size in Video Options. Try `make play PLAY_MODE=windowed` for a 1080p window or `make play PLAY_RES=1280x720` for lighter fullscreen play. Set either variable in `local.mk` to keep it. Both targets share `gibrush-dev`. QuakeSpasm may save the frame cap and fullscreen preference in its config.
+
+For OBS on macOS 13 or later, match both canvas and output to the game resolution, select 60 FPS and add a **macOS Screen Capture** source in **Application Capture** mode. Choose QuakeSpasm, fit it to the canvas and check that only game audio is active. Use Apple VT H.264 hardware encoding and Hybrid MP4 if available. Test a busy room and a fast turn before recording a full level. OBS handles recording separately.
 
 ## Release
 

@@ -7,3 +7,7 @@ QUAKE_DIR = $(HOME)/Games/Quake
 MAP = e1m1
 SKILL = 1
 # PACK = 6
+
+# make play only. Use a supported 60 Hz fullscreen mode or try windowed.
+# PLAY_RES = 1920x1080
+# PLAY_MODE = fullscreen

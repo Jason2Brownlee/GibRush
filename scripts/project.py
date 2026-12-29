@@ -111,13 +111,32 @@ def engine_args(binary, base, game):
     return [str(binary), "-nolauncher", "-basedir", directory, "-game", game, "-protocol", "666"]
 
 
-def run():
+def video_args(play):
+    if not play:
+        return ["-window", "-width", "1280", "-height", "720"]
+    mode = os.environ["PLAY_MODE"]
+    size = re.fullmatch(r"([1-9][0-9]{2,3})x([1-9][0-9]{2,3})", os.environ["PLAY_RES"])
+    if mode not in ("fullscreen", "windowed"):
+        raise SystemExit("Use PLAY_MODE=fullscreen or PLAY_MODE=windowed.")
+    if not size or int(size[1]) < 640 or int(size[2]) < 480:
+        raise SystemExit("Use PLAY_RES=WIDTHxHEIGHT, e.g. 1920x1080 (minimum 640x480).")
+    args = ["-width", size[1], "-height", size[2]]
+    if mode == "fullscreen":
+        # Desktop fullscreen ignores explicit dimensions on SDL2.
+        args += ["-fullscreen", "-refreshrate", "60", "+vid_desktopfullscreen", "0"]
+    else:
+        args += ["-window"]
+    return args + ["+host_maxfps", "60"]
+
+
+def run(play=False):
     binary = engine()
     name, skill, pack = (os.environ[k] for k in ("MAP", "SKILL", "PACK"))
     if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
         raise SystemExit("MAP must be a bare map name such as e1m1.")
     if skill not in ("0", "1", "2", "3") or pack not in tuple("0123456"):
         raise SystemExit("Use SKILL=0..3 and PACK=0..6 (0 selects the default pack).")
+    video = video_args(play)
     game = QUAKE_DIR / "gibrush-dev"
     if game.is_symlink() or (game / "progs.dat").is_symlink():
         raise SystemExit("Refusing to overwrite a symlink in gibrush-dev.")
@@ -125,8 +144,8 @@ def run():
     shutil.copyfile(BUILD / "progs.dat", game / "progs.dat")
     install_sounds(game)
     args = engine_args(binary, QUAKE_DIR, game.name)
-    args += ["-window", "-width", "1280", "-height", "720", "+deathmatch", "0",
-             "+coop", "0", "+skill", skill, "+temp1", pack, "+map", name]
+    args += video + ["+deathmatch", "0", "+coop", "0", "+skill", skill,
+                     "+temp1", pack, "+map", name]
     print(f"Starting {binary} on {name} at skill {skill}, pack {pack}.", flush=True)
     os.execv(str(binary), args)
 
@@ -182,8 +201,8 @@ if __name__ == "__main__":
     command = sys.argv[1]
     if command == "build":
         compile_game()
-    elif command == "run":
-        run()
+    elif command in ("run", "play"):
+        run(play=command == "play")
     elif command == "test":
         from smoke import smoke
         smoke(ROOT, QUAKE_DIR, compile_game, engine(), engine_args)
