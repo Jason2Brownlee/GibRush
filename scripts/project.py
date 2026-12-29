@@ -22,6 +22,14 @@ SOUNDS = [ROOT / "sound/gibrush" / name for name in (
 )]
 
 
+# Keep original OpenArena recordings and notices with the runtime mixes.
+SOUNDS += [ROOT / "sound/rush" / (name + ".wav") for name in (
+    "multi", "ultra", "massacre", "bath", "annihilate", "rush",
+    "lust", "rampage", "unstoppable", "excellent", "impressive",
+    "perfect", "voc_holyshit",
+)]
+
+
 def install_sounds(folder):
     for source in SOUNDS:
         target = folder / source.relative_to(ROOT)

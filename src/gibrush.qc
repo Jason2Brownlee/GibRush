@@ -21,6 +21,7 @@ float GR_GIB_SPREAD = 380;      // horizontal speed, per axis
 float gr_extras, gr_returns, gr_map_pack;
 float gr_normal, gr_triggered, gr_recycled;
 .float gr_report_pending;
+.float gr_best, gr_longest;
 entity gr_oldest, gr_newest;
 .entity gr_after;
 .float gr_expires;
@@ -234,6 +235,7 @@ void() GR_Status =
 	bprint(ftos(GR_PackSize()));
 	bprint("\n");
 	GR_ReportPopulation();
+	bprint("Best rocket ", ftos(self.gr_best), " gibs | longest multikill streak ", ftos(self.gr_longest), "\n");
 	bprint("Extras from triggers ");
 	bprint(ftos(gr_triggered));
 	bprint(" | respawns ");

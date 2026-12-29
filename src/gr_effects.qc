@@ -1,34 +1,126 @@
-// Gib Rush | Single-player resurrection and one-rocket awards.
-// Use separate player channels so subsequent sounds do not cut off the
-// weapon or the screams. NetQuake supports channels 0 through 7.
+// Gib Rush | Solo resurrection, rocket awards and Bloodlust.
 float GR_ECHO_A = 5;
 float GR_ECHO_B = 6;
 float GR_ANNOUNCER = 7;
-float GR_CALL_GAP = 5;
+float GR_CALL_GAP = 1.85; // longest call is 1.80 seconds
+float GR_CHAIN_WINDOW = 3;
+float GR_MAX_TINT = 80;   // Quake uses a 0..255 blend
+float GR_FADE = 12;       // tint units per second
 .float gr_echo, gr_echo_at;
-.float gr_muted, gr_call_at, gr_call_ready, gr_pending;
+.float gr_muted, gr_classic, gr_call_at, gr_call_ready, gr_pending;
+.float gr_pending_chain, gr_voice_until, gr_duck_until;
+.float gr_chain, gr_chain_until;
+.float gr_no_tint, gr_heat, gr_hold, gr_shade, gr_tint_at;
 .entity gr_lethal_rocket;
 .float gr_gibs;
 
 void() GR_PrecacheVoice =
 {
-	precache_sound("gibrush/excellent.wav");
-	precache_sound("gibrush/impressive.wav");
-	precache_sound("gibrush/perfect.wav");
-	precache_sound("gibrush/voc_holyshit.wav");
+	precache_sound("rush/multi.wav");
+	precache_sound("rush/ultra.wav");
+	precache_sound("rush/massacre.wav");
+	precache_sound("rush/bath.wav");
+	precache_sound("rush/annihilate.wav");
+	precache_sound("rush/rush.wav");
+	precache_sound("rush/lust.wav");
+	precache_sound("rush/rampage.wav");
+	precache_sound("rush/unstoppable.wav");
+	precache_sound("rush/excellent.wav");
+	precache_sound("rush/impressive.wav");
+	precache_sound("rush/perfect.wav");
+	precache_sound("rush/voc_holyshit.wav");
 };
 
-string(float n) GR_Award =
+string(float n) GR_Title =
 {
-	if (n >= 10)
-		return "gibrush/voc_holyshit.wav";
-	if (n >= 8)
-		return "gibrush/perfect.wav";
-	if (n >= 6)
-		return "gibrush/impressive.wav";
-	if (n >= 4)
-		return "gibrush/excellent.wav";
-	return string_null;
+	if (n >= 8) return "GIB RUSH!";
+	if (n == 7) return "ANNIHILATION!";
+	if (n == 6) return "BLOODBATH!";
+	if (n == 5) return "MASSACRE!";
+	if (n == 4) return "ULTRA KILL!";
+	return "MULTI KILL!";
+};
+
+string(float streak) GR_Rank =
+{
+	if (streak >= 4) return "UNSTOPPABLE";
+	if (streak == 3) return "RAMPAGE";
+	return "BLOODLUST";
+};
+
+string(float n, float streak, float classic) GR_Award =
+{
+	if (n < 3) return string_null;
+	if (classic)
+	{
+		if (n >= 8) return "rush/voc_holyshit.wav";
+		if (n >= 6) return "rush/perfect.wav";
+		if (n >= 4) return "rush/impressive.wav";
+		return "rush/excellent.wav";
+	}
+	// Give streak milestones a turn, then go back to individual hits.
+	if (streak == 2) return "rush/lust.wav";
+	if (streak == 3) return "rush/rampage.wav";
+	if (streak == 4) return "rush/unstoppable.wav";
+	if (n >= 8) return "rush/rush.wav";
+	if (n == 7) return "rush/annihilate.wav";
+	if (n == 6) return "rush/bath.wav";
+	if (n == 5) return "rush/massacre.wav";
+	if (n == 4) return "rush/ultra.wav";
+	return "rush/multi.wav";
+};
+
+// Local single-player only. QuakeSpasm uses this blend in air, with its
+// normal contents colours taking precedence underwater. No fake damage.
+// Start on a fresh line. At map load the engine can leave an unterminated
+// command in the buffer. Only append the numeric alpha and a newline.
+void(float shade) GR_Tint =
+{
+	// Dedicated servers have no view commands.
+	if (!cvar("viewsize")) return;
+	if (shade <= 0)
+		localcmd("\nv_cshift 130 80 50 0\n");
+	else
+	{
+		localcmd("\nv_cshift 110 0 0 ");
+		localcmd(ftos(shade));
+		localcmd("\n");
+	}
+};
+
+float(entity p, float now) GR_HeatAt =
+{
+	local float h;
+	h = p.gr_heat;
+	if (now > p.gr_hold)
+		h = h - (now - p.gr_hold) * GR_FADE;
+	if (h < 0) return 0;
+	return h;
+};
+
+void() GR_Fade =
+{
+	local float shade;
+	if (self.gr_chain && time > self.gr_chain_until)
+		self.gr_chain = 0;
+	if (time < self.gr_tint_at || !self.gr_heat)
+		return;
+	self.gr_tint_at = time + 0.1;
+	shade = floor(GR_HeatAt(self, time));
+	if (!shade)
+		self.gr_heat = 0;
+	if (shade != self.gr_shade)
+	{
+		self.gr_shade = shade;
+		GR_Tint(shade);
+	}
+};
+
+void() GR_EndStreak =
+{
+	self.gr_pending = self.gr_chain = self.gr_heat = self.gr_shade = 0;
+	self.gr_echo = self.gr_duck_until = 0;
+	GR_Tint(0);
 };
 
 void() GR_ToggleVoice =
@@ -42,21 +134,102 @@ void() GR_ToggleVoice =
 		bprint("Announcer on\n");
 };
 
-// Called once after direct and radius damage. Never add unrelated kills
-// or combine several rockets. Let the initial explosion subside first.
+void() GR_ToggleTint =
+{
+	self.impulse = 0;
+	self.gr_no_tint = !self.gr_no_tint;
+	self.gr_heat = self.gr_shade = 0;
+	GR_Tint(0);
+	if (self.gr_no_tint)
+		bprint("Bloodlust tint off for this map\n");
+	else
+		bprint("Bloodlust tint on\n");
+};
+
+void() GR_SwitchVoice =
+{
+	self.impulse = self.gr_pending = 0;
+	self.gr_classic = !self.gr_classic;
+	if (self.gr_classic)
+		bprint("OpenArena announcer selected\n");
+	else
+		bprint("Gib Rush announcer selected\n");
+};
+
+void(entity p, float n, float record) GR_Banner =
+{
+	local string mark;
+	// The dedicated test fixture uses an unconnected slot without a name.
+	if (!p.netname)
+		return;
+	mark = "   Best ";
+	if (record) mark = "   NEW BEST ";
+	if (p.gr_chain > 1 && record)
+		centerprint(p, GR_Title(n), "  ", ftos(n), " gibs  NEW BEST!\n", GR_Rank(p.gr_chain), " x", ftos(p.gr_chain));
+	else if (p.gr_chain > 1)
+		centerprint(p, GR_Title(n), "  ", ftos(n), " gibs\n", GR_Rank(p.gr_chain), " x", ftos(p.gr_chain));
+	else
+		centerprint(p, GR_Title(n), "\n", ftos(n), " gibs", mark, ftos(p.gr_best));
+};
+
+// One entry per rocket, after both direct and splash damage. Score before
+// checking voice settings so a quiet, muted or closely spaced hit still counts.
 void(entity rocket) GR_GradeBlast =
 {
 	local entity p;
+	local float n, record;
+
 	p = rocket.owner;
-	if (p.classname != "player" || p.health <= 0 || p.gr_muted || p.gr_echo)
+	n = rocket.gr_gibs;
+	if (p.classname != "player" || p.health <= 0 || p.deadflag || n < 1)
 		return;
-	if (time < p.gr_call_ready || !GR_Award(rocket.gr_gibs))
+	record = (n > p.gr_best);
+	if (record)
+		p.gr_best = n;
+	if (n < 3)
 		return;
-	if (rocket.gr_gibs <= p.gr_pending)
+	if (time > p.gr_chain_until)
+		p.gr_chain = 0;
+	p.gr_chain = p.gr_chain + 1;
+	p.gr_chain_until = time + GR_CHAIN_WINDOW;
+	if (p.gr_chain > p.gr_longest)
+		p.gr_longest = p.gr_chain;
+	GR_Banner(p, n, record);
+	if (!p.gr_no_tint)
+	{
+		p.gr_heat = GR_HeatAt(p, time) + 6 * n;
+		if (p.gr_heat > GR_MAX_TINT)
+			p.gr_heat = GR_MAX_TINT;
+		p.gr_hold = time + 0.8;
+		p.gr_tint_at = 0;
+	}
+
+	// Keep just the latest eligible hit while another phrase is playing.
+	// Never play a stale award after the fight. Records get their own title.
+	if (p.gr_muted || p.gr_echo)
 		return;
-	if (!p.gr_pending)
-		p.gr_call_at = time + 0.32;
-	p.gr_pending = rocket.gr_gibs;
+	p.gr_pending = n;
+	p.gr_pending_chain = p.gr_chain;
+	if (record) p.gr_pending_chain = 0;
+	p.gr_call_at = time + 0.23;
+	p.gr_voice_until = time + 1.30;
+};
+
+void() GR_Speak =
+{
+	if (!self.gr_pending)
+		return;
+	if (self.gr_muted || self.gr_echo || time > self.gr_voice_until)
+	{
+		self.gr_pending = 0;
+		return;
+	}
+	if (time < self.gr_call_at || time < self.gr_call_ready)
+		return;
+	sound(self, GR_ANNOUNCER, GR_Award(self.gr_pending, self.gr_pending_chain, self.gr_classic), 1, ATTN_NONE);
+	self.gr_call_ready = time + GR_CALL_GAP;
+	self.gr_duck_until = time + 1.35;
+	self.gr_pending = 0;
 };
 
 void() GR_BloodRain =
@@ -108,13 +281,6 @@ void() GR_EffectsFrame =
 			self.gr_echo = 0;
 		}
 	}
-	if (self.gr_pending && time >= self.gr_call_at)
-	{
-		if (!self.gr_muted && !self.gr_echo)
-		{
-			sound(self, GR_ANNOUNCER, GR_Award(self.gr_pending), 1, ATTN_NONE);
-			self.gr_call_ready = time + GR_CALL_GAP;
-		}
-		self.gr_pending = 0;
-	}
+	GR_Fade();
+	GR_Speak();
 };

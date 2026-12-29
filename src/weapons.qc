@@ -379,7 +379,11 @@ void() W_FireRocket =
 	
 	GR_SpendRocket();
 	
-	sound (self, CHAN_WEAPON, "weapons/sgun1.wav", 1, ATTN_NORM);
+	// Sound volume tops out at 1. Leave room for the announcer.
+	if (GR_Active() && time < self.gr_duck_until)
+		sound(self, CHAN_WEAPON, "weapons/sgun1.wav", 0.62, ATTN_NORM);
+	else
+		sound(self, CHAN_WEAPON, "weapons/sgun1.wav", 1, ATTN_NORM);
 
 	self.punchangle_x = -2;
 
@@ -1272,6 +1276,10 @@ void() W_WeaponFrame =
 			GR_PackImpulse();
 		else if (self.impulse == 207)
 			GR_ToggleVoice();
+		else if (self.impulse == 208)
+			GR_ToggleTint();
+		else if (self.impulse == 209)
+			GR_SwitchVoice();
 		else if ((self.impulse >= 1 && self.impulse <= 8) ||
 		         self.impulse == 10 || self.impulse == 12)
 			self.impulse = 0;

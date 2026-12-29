@@ -20,3 +20,16 @@ The recordings are distributed under the GNU General Public License,
 version 2 or later, without warranty. See GPL-2.txt and the upstream
 notices in openarena-copyright.txt. This notice applies to the audio
 in this directory. Quake's original game data is not included.
+
+Runtime mixes in ../rush/ (Gib Rush 0.5.0)
+
+On 29 December 2026 the four OpenArena recordings listed above were
+filtered, equalized and soft-limited for better audibility in combat.
+The four corresponding mixes have the same filenames under ../rush/.
+These adaptations carry the same GNU GPL version 2 or later terms.
+The unmodified PCM sources are provided here alongside the licence.
+
+The other nine files in ../rush/ are separate AI-generated voice lines
+created for Gib Rush with OpenAI Sound. No OpenArena samples were used
+to generate them. They are multi.wav, ultra.wav, massacre.wav, bath.wav,
+annihilate.wav, rush.wav, lust.wav, rampage.wav and unstoppable.wav.

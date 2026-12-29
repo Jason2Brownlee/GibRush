@@ -174,7 +174,10 @@ void() worldspawn =
 	lastspawn = world;
 	InitBodyQue ();
 	if (GR_Active())
+	{
+		GR_Tint(0);
 		GR_PrecacheVoice();
+	}
 
 // custom map attributes
 	if (self.model == "maps/e1m8.bsp")

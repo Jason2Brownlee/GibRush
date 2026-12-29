@@ -1,5 +1,5 @@
 # Gib Rush. GNU make 3.81+ (including Apple's /usr/bin/make).
-VERSION   = 0.4.0
+VERSION   = 0.5.0
 QUAKE_DIR ?= $(HOME)/Games/Quake
 QUAKE     ?=
 QCC       ?=

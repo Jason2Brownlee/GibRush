@@ -59,6 +59,12 @@ void() SetChangeParms =
 	parm7 = self.ammo_cells;
 	parm8 = self.weapon;
 	parm9 = self.armortype * 100;
+	// Spare spawn parameters carry records along normal level exits.
+	if (GR_Active())
+	{
+		parm10 = self.gr_best;
+		parm11 = self.gr_longest;
+	}
 };
 
 void() SetNewParms =
@@ -72,6 +78,7 @@ void() SetNewParms =
 	parm7 = 0;
 	parm8 = 1;
 	parm9 = 0;
+	parm10 = parm11 = 0;
 };
 
 void() DecodeLevelParms =
@@ -254,6 +261,7 @@ void() execute_changelevel =
 {
 	local entity	pos;
 
+	if (GR_Active()) GR_Tint(0);
 	intermission_running = 1;
 	
 // enforce a wait time before allowing changelevel
@@ -502,6 +510,13 @@ void() PutClientInServer =
 	self.effects = 0;
 	self.invincible_time = 0;
 
+	// Copy before DecodeLevelParms can reset gear on the start map.
+	// On death we reuse this player, whose records are already current.
+	if (GR_Active() && !self.gr_rebuild)
+	{
+		self.gr_best = parm10;
+		self.gr_longest = parm11;
+	}
 	DecodeLevelParms ();
 	if (GR_Active())
 	{
@@ -1205,6 +1220,7 @@ called when a player disconnects from a server
 */
 void() ClientDisconnect =
 {
+	if (GR_Active()) GR_Tint(0);
 	if (gameover)
 		return;
 	// if the level end trigger has been activated, just return

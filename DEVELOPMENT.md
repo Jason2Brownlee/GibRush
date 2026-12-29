@@ -1,14 +1,24 @@
 # Working on Gib Rush
 
+## 0.5.0 multikills, records and Bloodlust
+
+[gr_effects.qc](src/gr_effects.qc) scores one rocket at a time before applying voice settings. Three or more gibbed monsters earn a center print. `GR_Title` and `GR_Award` select the text and voice. The second, third and fourth qualifying shots within `GR_CHAIN_WINDOW` seconds of the previous one earn Bloodlust, Rampage and Unstoppable. New single-shot records get voice priority. `GR_Speak` lets the explosion play for 0.23 seconds, spaces lines at least 1.85 seconds apart and drops pending lines older than 1.3 seconds. Only the newest pending hit is kept.
+
+The player holds the best rocket and longest streak. `SetChangeParms` passes them through spare slots 10 and 11. `PutClientInServer` restores both before gear resets on map changes, and keeps the current fields on resurrection. A fresh game starts a new run. There is no separate record file.
+
+`GR_HeatAt` gives each qualifying blast six blend units per gib, capped at 80 of 255. The tint holds for 0.8 seconds then fades at 12 units per second. `GR_Fade` updates QuakeSpasm's local `v_cshift` at about 10 Hz or less, only when the shade changes. Liquids take precedence. Death, level entry, intermission and disconnect clear the blend. The tint respects engine colour settings. To manually clear it, use `v_cshift 130 80 50 0`.
+
+The runtime mixes in `sound/rush/` use mono PCM at 44.1 kHz. Voice peaks were already near full scale, so the new mixes use compression. `W_FireRocket` lowers the launch sample to 62% for 1.35 seconds during a call. The master volume stays unchanged. Test the balance with held fire. Impulses 207, 208 and 209 independently control voice mute, tint and voice selection.
+
 ## 0.4.0 rockets, resurrection and announcer
 
 [gr_effects.qc](src/gr_effects.qc) holds the resurrection sequence and voice cues. `GR_Rebirth` plays Quake's telefrag sample and the first scream, emits a teleport splash, nudges the view and sets a cosmetic damage flash. `GR_EffectsFrame` adds the quieter screams after 0.11 and another 0.16 seconds, using channels 5 and 6, then repeats the blood rain. The player keeps aiming and takes no actual damage from these effects.
 
-`T_Damage` tags a monster's lethal player rocket. `ThrowHead` credits that rocket once before the debris cap applies. `T_MissileTouch` grades the blast after direct and splash damage. Only gib deaths count. The announcer uses channel 7, waits 0.32 seconds for the explosion and skips calls during death and the resurrection sequence. Adjust tiers in `GR_Award` and spacing in `GR_CALL_GAP`. Impulse 207 toggles the player's map-local mute flag and cancels any pending line.
+`T_Damage` tags a monster's lethal player rocket. `ThrowHead` credits that rocket once before the debris cap applies. `T_MissileTouch` grades the blast after direct and splash damage. Only gib deaths count. The announcer uses channel 7, waits 0.23 seconds for the explosion and skips calls during death and the resurrection sequence. Adjust tiers in `GR_Award` and spacing in `GR_CALL_GAP`. Impulse 207 toggles the player's map-local mute flag and cancels any pending line.
 
 `W_WeaponFrame` consumes selection and cycle impulses. `W_SetCurrentAmmo` reapplies `GR_Loadout` after pickups so the map can still run pickup triggers without giving the player a second gun. These changes only apply to solo play.
 
-The manifest in [scripts/project.py](scripts/project.py) installs the four original [OpenArena WAVs and their notices](sound/gibrush/SOURCE.txt) alongside the compiled mod. Keep the sound directory with the project when testing or distributing it.
+The manifest in [scripts/project.py](scripts/project.py) installs the runtime mixes and four original [OpenArena WAVs and their notices](sound/gibrush/SOURCE.txt) alongside the compiled mod. Keep the sound directory with the project when testing or distributing it.
 
 ## 0.3.0 resurrection
 
@@ -42,7 +52,7 @@ Start with the constants at the top of [gibrush.qc](src/gibrush.qc). Search for 
 | [monsters.qc](src/monsters.qc), [shalrath.qc](src/shalrath.qc) | Mark eligible walkers, start vores with other walkers, count each fish once in solo play |
 | [client.qc](src/client.qc) | Place packs once, equip the launcher, replace solo restart and handle the return timer |
 | [player.qc](src/player.qc) | Start the death timer, free the solo debug variable and route heads and chunks through shared limits |
-| [weapons.qc](src/weapons.qc), [items.qc](src/items.qc) | Fire rate, rocket lock, pickup behavior and impulses 200–207 |
+| [weapons.qc](src/weapons.qc), [items.qc](src/items.qc) | Fire rate, rocket lock, pickup behavior and impulses 200–209 |
 | [combat.qc](src/combat.qc) | Boost direct and splash damage, force gib thresholds on lethal rockets and check respawn protection |
 | [triggers.qc](src/triggers.qc) | Queue an ambush after a walker teleports |
 | [world.qc](src/world.qc) | Expire debris from the oldest end of the queue in StartFrame |
@@ -84,7 +94,7 @@ The scenarios cover hull overlap, a nearby key, a named guard, a simulated holdi
 
 For a manual pass on a new build, try the following.
 
-1. Run `make run MAP=e1m1 SKILL=1 PACK=4`. Fire through the first group. Check the center and console counts and the ammo display and try switching with number keys and the mouse wheel. Confirm the launcher stays equipped. Try a four-gib hit with the announcer on and off.
+1. Run `make run MAP=e1m1 SKILL=1 PACK=4`. Fire through the first group. Check the center and console counts and the ammo display and try switching with number keys and the mouse wheel. Confirm the launcher stays equipped. Try three- and four-gib hits with the announcer on and off. Check the streak, tint fade and record on the next level.
 2. Pick up a key, open a route and die while holding fire. Check your location, facing, scream, blood shower, surviving key, kill total and brief protection. Try a lava death to check the fallback. Try `kill` too.
 3. Use `impulse 200` during a crowd fight and a few seconds later. Check that the first gibs survive a death and that the recycled count rises as the queue fills. Check a quiet area again after three minutes of game time. Look for blocked doors, stuck packs, missing items and actual packet overflow messages.
 4. Save and reload mid-fight. Finish a level and check the next map. Try E1M7 and the final map for scripted boss progression.

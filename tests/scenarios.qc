@@ -25,6 +25,7 @@ void() GR_TestFinish =
 	GR_Expect(killed_monsters == test_kills, "kills changed after respawn");
 	self = test_player;
 	SetChangeParms();
+	GR_Expect(parm10 == 8 && parm11 == 4, "records lost at level exit");
 	GR_Expect(!(parm1 & (IT_KEY1 | IT_KEY2)), "keys leaked to next level");
 	dprint("GR TEST PASS\n");
 	localcmd("quit\n");
@@ -94,6 +95,8 @@ void() GR_TestReturn =
 	PlayerPreThink();
 	GR_Expect(!self.deadflag && self.health == 100, "automatic return failed");
 	GR_Expect(vlen(self.origin - '-650 0 24') < 1 && self.angles_y == 123, "wrong resurrection point");
+	GR_Expect(self.gr_best == 8 && self.gr_longest == 4, "lost personal best on death");
+	GR_Expect(!self.gr_chain && !self.gr_heat && !self.gr_shade, "stale Bloodlust");
 	GR_Expect(!self.gr_rebuild, "repeated resurrection");
 	GR_Expect(self.weapon == IT_ROCKET_LAUNCHER && self.currentammo == 100, "bad respawn loadout");
 	GR_Expect((self.items & IT_KEY1) && !(self.items & IT_NAILGUN), "key or weapon lock lost");
@@ -182,9 +185,15 @@ void() GR_TestRun =
 			GR_Expect(!self.impulse && self.weapon == IT_ROCKET_LAUNCHER, "weapon switching");
 		}
 	}
-	GR_Expect(!GR_Award(3) && GR_Award(4) == "gibrush/excellent.wav", "four-gib tier");
-	GR_Expect(GR_Award(6) == "gibrush/impressive.wav" && GR_Award(8) == "gibrush/perfect.wav", "middle tiers");
-	GR_Expect(GR_Award(10) == "gibrush/voc_holyshit.wav", "top tier");
+	GR_Expect(!GR_Award(2,1,0) && GR_Award(3,1,0) == "rush/multi.wav", "multi tier");
+	GR_Expect(GR_Award(4,1,0) == "rush/ultra.wav" && GR_Award(8,1,0) == "rush/rush.wav", "ultra and rush");
+	GR_Expect(GR_Award(3,2,0) == "rush/lust.wav" && GR_Award(4,3,0) == "rush/rampage.wav", "streak calls");
+	GR_Expect(GR_Award(5,4,0) == "rush/unstoppable.wav", "fourth chain call");
+	self.impulse = 209;
+	W_WeaponFrame();
+	GR_Expect(self.gr_classic && GR_Award(3,1,self.gr_classic) == "rush/excellent.wav", "classic voice");
+	self.impulse = 209;
+	W_WeaponFrame();
 	// Dispatch pack and voice controls even while firing.
 	self.attack_finished = time + 1;
 	self.impulse = 207;
@@ -245,17 +254,22 @@ void() GR_TestRun =
 	T_MissileTouch();
 	GR_Expect(killed_monsters == size, "direct hit or splash failed");
 	GR_Expect(rocket.gr_gibs == size, "counted pieces instead of gibbed monsters");
-	GR_Expect(test_player.gr_pending == size || (size < 4 && !test_player.gr_pending), "bad call queue");
+	GR_Expect((size >= 3 && test_player.gr_pending == size) || (size < 3 && !test_player.gr_pending), "bad call queue");
 	self = test_player;
 	GR_EffectsFrame();
 	GR_Expect(!self.gr_call_ready, "announcer spoke before blast ended");
 	self.gr_call_at = time;
 	GR_EffectsFrame();
-	if (size >= 4)
+	if (size >= 3)
 	{
 		GR_Expect(self.gr_call_ready > time && !self.gr_pending, "award did not play");
 		GR_GradeBlast(rocket);
-		GR_Expect(!self.gr_pending, "announcer cooldown ignored");
+		self.gr_call_at = time;
+		GR_Speak();
+		GR_Expect(self.gr_pending == size && self.gr_chain == 2, "cooldown queue");
+		self.gr_voice_until = time - 1;
+		GR_Speak();
+		GR_Expect(!self.gr_pending, "stale voice");
 	}
 	else
 		GR_Expect(!self.gr_call_ready, "announced one kill");
@@ -271,6 +285,38 @@ void() GR_TestRun =
 	self = test_player;
 	T_Damage(self, rocket, self, 20);
 	GR_Expect(self.health == 80, "self damage multiplied");
+	GR_Expect(self.gr_best == size, "wrong record");
+	// Inject synthetic scores into the same grading path, without further kills.
+	GR_EndStreak();
+	rocket.gr_gibs = 3;
+	GR_GradeBlast(rocket);
+	GR_Fade();
+	GR_Expect(self.gr_shade == 18 && self.gr_chain == 1, "initial tint");
+	GR_GradeBlast(rocket);
+	GR_Fade();
+	GR_Expect(self.gr_shade == 36 && self.gr_chain == 2, "tint stacking");
+	GR_Expect(GR_HeatAt(self, self.gr_hold + 1) == 24, "timed decay");
+	GR_ToggleVoice();
+	rocket.gr_gibs = 8;
+	GR_GradeBlast(rocket);
+	GR_GradeBlast(rocket);
+	GR_Fade();
+	GR_Expect(self.gr_best == 8 && self.gr_longest == 4 && !self.gr_pending, "muted scoring");
+	GR_Expect(self.gr_shade == GR_MAX_TINT && !GR_HeatAt(self, self.gr_hold + 8), "tint bounds");
+	self.gr_hold = time - 9;
+	self.gr_chain_until = time - 1;
+	self.gr_tint_at = 0;
+	GR_Fade();
+	GR_Expect(!self.gr_chain && !self.gr_heat && !self.gr_shade, "fade failed");
+	self.impulse = 208;
+	W_WeaponFrame();
+	GR_GradeBlast(rocket);
+	GR_Expect(self.gr_chain == 1 && !self.gr_heat, "tint off changed scoring");
+	self.impulse = 208;
+	W_WeaponFrame();
+	GR_ToggleVoice();
+	GR_GradeBlast(rocket);
+	GR_Expect(self.gr_heat > 0 && self.gr_pending == 8, "voice and tint restored");
 	self.items = self.items | key.items | IT_NAILGUN;
 	self.ammo_nails = 37;
 	setorigin(self, '-650 0 24');

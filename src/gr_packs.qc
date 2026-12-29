@@ -276,8 +276,10 @@ void() GR_Footstep =
 		self.gr_steps = self.gr_steps + 1;
 };
 
+void() GR_EndStreak;
 void() GR_MarkDeath =
 {
+	GR_EndStreak();
 	self.gr_fatal = self.origin;
 	self.gr_facing = self.v_angle_y;
 	self.gr_rebuild = TRUE;
