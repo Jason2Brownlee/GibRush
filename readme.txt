@@ -1,4 +1,4 @@
-GIB RUSH  0.8.0
+GIB RUSH  0.8.1
 A single-player Quake mod by Jason Brownlee
 
 Remember that ogre on the other side of the bridge? Now he has

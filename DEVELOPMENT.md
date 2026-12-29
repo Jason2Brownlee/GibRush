@@ -8,7 +8,7 @@ In [gr_effects.qc](src/gr_effects.qc), `GR_Stress` adds two points per player ki
 
 At seven points the player needs to catch his breath. After four quiet seconds, the original recovery breaths and a softer sigh of relief play on channel 6, once any laugh or announcement has finished. Further combat cuts the breath short. Death clears both effects. The heartbeat and recovery WAVs were made with OpenAI Sound, then trimmed and mixed for the game. Keep the beat under 0.4 seconds. The recovery clip runs for 3.28 seconds.
 
-The old beat peaked near 54 Hz. The new mix adds higher thumps and short filtered noise bursts to carry the beat on small speakers. `GR_BeatVolume` keeps the pulse at 80–100% until the final two seconds of decay. While it is at that level, `W_FireRocket` reduces the launch sound to 55%. The explosion, master volume and other game sounds are unchanged.
+In 0.8.1 each thump is pitched down separately, with added bass at 74 and 88 Hz. A layer of the 0.8.0 recording keeps the attack audible on smaller speakers. The two hit times and sample duration are unchanged. `GR_BeatVolume` keeps the pulse at 80–100% until the final two seconds of decay. While it is at that level, `W_FireRocket` reduces the launch sound to 55%. The explosion, master volume and other game sounds are unchanged.
 
 ### Reinforcements
 
