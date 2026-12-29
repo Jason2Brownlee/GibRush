@@ -6,7 +6,9 @@ The four new vocal effects are original nonverbal takes made with OpenAI Sound. 
 
 `GR_Rebirth` alternates `return1.wav` and `return2.wav` on successive deaths. A quiet double is mixed into each scream. The second blood spray still comes 0.27 seconds after the first. On a fast respawn, the mod clears an unfinished announcement with Quake's silent sample.
 
-`GR_GradeBlast` can schedule a laugh from the second qualifying rocket (`GR_LAUGH_CHAIN`) onward. A later hit in the same streak can trigger another laugh after the cooldown. Further hits leave an already queued laugh in place. The player gets priority over a pending call. `GR_PlayerLaugh` waits for any current line or scream to finish, then alternates `laugh1.wav` and `laugh2.wav`. Death or an expired streak cancels a queued laugh. `GR_LAUGH_GAP` sets a four-second minimum between laughs. The normal callout can still play when the laugh is on cooldown.
+In 0.6.2, `Killed` calls `GR_RecordKill` once per monster. Only kills credited to the living solo player count. Five expiry times on the player cover the previous five kills. If the oldest is still valid when the next kill arrives, six kills fit within `GR_LAUGH_WINDOW` (four seconds, including the boundary). This works across individual hits and non-gib deaths. Bloodlust and multikill awards still use `GR_GradeBlast`.
+
+`GR_LAUGH_GAP` sets a four-second minimum between laughs. The window keeps moving during cooldown, and a fresh kill must trigger the next laugh. Death clears the window and cancels a queued reaction. If the triggering shot earns an announcement and the voice is free, the announcement plays first. Later shots cannot postpone the laugh. `GR_PlayerLaugh` alternates `laugh1.wav` and `laugh2.wav` and discards reactions delayed by more than 2.5 seconds.
 
 The player and announcer share the `gr_call_ready` deadline. When replacing a WAV, check the deadlines against its duration and keep the filename in the packaging manifest.
 
@@ -105,7 +107,7 @@ The scenarios cover hull overlap, a nearby key, a named guard, a simulated holdi
 For a manual pass on a new build, try the following.
 
 1. Run `make run MAP=e1m1 SKILL=1 PACK=6`. Fire through the first group. Check the center and console counts and the ammo display and try switching with number keys and the mouse wheel. Confirm the launcher stays equipped. Try three- and four-gib hits with the announcer on and off. Check the streak, tint fade and record on the next level.
-2. Pick up a key, open a route and die while holding fire. Verify that the monster count stays off the screen when you return. Check your location, facing, scream, blood shower, surviving key, kill total and brief protection. Try two deaths to compare the screams. Mute the announcer and chain two multikills to hear the laugh. Keep scoring multikills for at least four more seconds to hear the other take. Try a lava death to check the fallback. Try `kill` too.
+2. Pick up a key, open a route and die while holding fire. Verify that the monster count stays off the screen when you return. Check your location, facing, scream, blood shower, surviving key, kill total and brief protection. Try two deaths to compare the screams. Mute the announcer and kill six monsters in four seconds to hear the laugh. Try single kills, pairs and one large blast. Keep killing after the cooldown to hear the other take. Try a lava death to check the fallback. Try `kill` too.
 3. Use `impulse 200` during a crowd fight and a few seconds later. Check that the first gibs survive a death and that the recycled count rises as the queue fills. Check a quiet area again after three minutes of game time. Look for blocked doors, stuck packs, missing items and actual packet overflow messages.
 4. Save and reload mid-fight. Finish a level and check the next map. Try E1M7 and the final map for scripted boss progression.
 

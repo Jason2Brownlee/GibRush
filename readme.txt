@@ -1,4 +1,4 @@
-GIB RUSH  0.6.1
+GIB RUSH  0.6.2
 A single-player Quake mod by Jason Brownlee
 
 Remember that ogre on the other side of the bridge? Now he has
@@ -24,8 +24,8 @@ Keep going for Rampage and Unstoppable. The faster you tear through a
 crowd, the deeper the screen turns red. Stop firing and the red slowly
 drains away.
 
-By the second multikill, you might hear someone laughing through the
-explosions. That's you.
+Kill six monsters in four seconds and you might hear someone laughing
+through the explosions. That's you.
 
 Blow yourself up? Hell spits you right back out. You hear the crack of
 a telefrag, then your own scream as the screen flashes red and blood
@@ -79,9 +79,10 @@ The red tint starts on your first multikill. It has no effect on your
 health, damage or aim. The announcer sometimes calls out a streak
 instead of the individual hit. Death ends your streak.
 
-Your second multikill in a streak triggers a manic laugh. Keep the
-streak alive and another multikill can set you off again once four
-seconds have passed since the last laugh. Muting the announcer leaves
+The laugh follows your kill rate. One rocket can take out six
+monsters, or you can pick them off one at a time. Every monster you
+kill in the last four seconds counts, even if it stays in one piece.
+Laughs are at least four seconds apart. Muting the announcer leaves
 your laughs and screams on.
 
     impulse 200    Check your best rocket and longest streak

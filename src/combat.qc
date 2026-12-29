@@ -76,6 +76,7 @@ void(entity targ, entity attacker) Killed =
 	if (self.flags & FL_MONSTER)
 	{
 		killed_monsters = killed_monsters + 1;
+		GR_RecordKill(attacker, time); // one monster, regardless of gib count
 		WriteByte (MSG_ALL, SVC_KILLEDMONSTER);
 	}
 

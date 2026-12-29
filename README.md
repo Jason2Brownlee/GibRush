@@ -14,7 +14,7 @@ Gib three monsters with one rocket for a **Multi Kill**. Get four for an **Ultra
 
 Land another multikill within three seconds and **Bloodlust** kicks in. Keep going for Rampage and Unstoppable. The faster you tear through a crowd, the deeper the screen turns red. Stop firing and the red slowly drains away.
 
-By the second multikill, you might hear someone laughing through the explosions. **That’s you.**
+Kill six monsters in four seconds and you might hear someone laughing through the explosions. **That’s you.**
 
 **Blow yourself up?** Hell spits you right back out. You hear the crack of a telefrag, then your own scream as the screen flashes red and blood rains down. You’re back where you died, facing the same way.
 
@@ -60,7 +60,7 @@ A streak counts rockets that gib at least three monsters each. Land them no more
 
 Every qualifying shot gets a banner. The announcer can call out a streak milestone instead of the individual hit.
 
-Your second multikill in a streak triggers a manic laugh. Keep the streak alive and another multikill can set you off again once four seconds have passed since the last laugh. Muting the announcer leaves your laughs and screams on.
+The laugh follows your kill rate. One rocket can take out six monsters, or you can pick them off one at a time. Every monster you kill in the last four seconds counts, even if it stays in one piece. Laughs are at least four seconds apart. Muting the announcer leaves your laughs and screams on.
 
 | Command | Effect |
 | --- | --- |

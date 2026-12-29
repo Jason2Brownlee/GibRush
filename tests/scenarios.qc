@@ -97,6 +97,7 @@ void() GR_TestReturn =
 	GR_Expect(vlen(self.origin - '-650 0 24') < 1 && self.angles_y == 123, "wrong resurrection point");
 	GR_Expect(self.gr_best == 8 && self.gr_longest == 4, "lost personal best on death");
 	GR_Expect(!self.gr_chain && !self.gr_heat && !self.gr_shade, "stale Bloodlust");
+	GR_Expect(!self.gr_kill1 && !self.gr_kill5, "kill window survived death");
 	GR_Expect(!self.gr_rebuild, "repeated resurrection");
 	GR_Expect(self.weapon == IT_ROCKET_LAUNCHER && self.currentammo == 100, "bad respawn loadout");
 	GR_Expect((self.items & IT_KEY1) && !(self.items & IT_NAILGUN), "key or weapon lock lost");
@@ -255,6 +256,8 @@ void() GR_TestRun =
 	GR_Expect(rocket.gr_gibs == size, "counted pieces instead of gibbed monsters");
 	GR_Expect((size >= 3 && test_player.gr_pending == size) || (size < 3 && !test_player.gr_pending), "bad call queue");
 	self = test_player;
+	GR_Expect(self.gr_laugh_at > time || size < 6, "six kills in one blast must qualify");
+	GR_Expect(!self.gr_laugh_at || size >= 6, "too few kills for a laugh");
 	GR_EffectsFrame();
 	GR_Expect(!self.gr_call_ready, "announcer spoke before blast ended");
 	self.gr_call_at = time;
@@ -262,6 +265,14 @@ void() GR_TestRun =
 	if (size >= 3)
 	{
 		GR_Expect(self.gr_call_ready > time && !self.gr_pending, "award did not play");
+		// Finish this reaction before testing the ordinary call queue.
+		if (size >= 6)
+		{
+			self.gr_laugh_at = time;
+			GR_PlayerLaugh();
+			GR_Expect(self.gr_laugh_at && !self.gr_alt_laugh, "six-kill call interrupted");
+			self.gr_laugh_at = 0;
+		}
 		// A cooling-down laugh still lets an announcer call queue.
 		self.gr_laugh_ready = time + 1;
 		GR_GradeBlast(rocket);
@@ -288,21 +299,39 @@ void() GR_TestRun =
 	T_Damage(self, rocket, self, 20);
 	GR_Expect(self.health == 80, "self damage multiplied");
 	GR_Expect(self.gr_best == size, "wrong record");
+	// Six singles spanning exactly four seconds qualify even with no
+	// multikill chain. An older kill and monster infighting do not count.
+	GR_EndStreak();
+	GR_RecordKill(self, 9);
+	for (n = 0; n < 5; n = n + 1)
+		GR_RecordKill(self, 10 + n * 0.8);
+	GR_Expect(!self.gr_laugh_at, "old kill still counted");
+	GR_RecordKill(grunt, 13.5);
+	GR_Expect(!self.gr_laugh_at && !grunt.gr_kill1, "non-player kill counted");
+	GR_RecordKill(self, 14);
+	GR_Expect(self.gr_laugh_at > 14 && !self.gr_chain, "six singles missed");
+	self.gr_laugh_at = time - 3;
+	GR_PlayerLaugh();
+	GR_Expect(!self.gr_laugh_at && !self.gr_alt_laugh, "stale laugh");
 	// Inject synthetic scores into the same grading path, without further kills.
 	GR_EndStreak();
 	rocket.gr_gibs = 3;
 	GR_GradeBlast(rocket);
 	GR_Fade();
 	GR_Expect(self.gr_shade == 18 && self.gr_chain == 1, "initial tint");
-	GR_Expect(!self.gr_laugh_at, "laugh before Bloodlust");
+	GR_Expect(!self.gr_laugh_at, "laugh from grading alone");
 	GR_ToggleVoice();
 	GR_GradeBlast(rocket);
 	GR_Fade();
-	GR_Expect(self.gr_laugh_at > time && !self.gr_pending, "missing Bloodlust laugh");
+	GR_Expect(!self.gr_laugh_at, "Bloodlust alone scheduled laughter");
+	for (n = 0; n < 6; n = n + 1)
+		GR_RecordKill(self, time);
+	GR_Expect(self.gr_laugh_at > time && !self.gr_pending, "muted player laugh missing");
 	GR_Expect(self.gr_shade == 36 && self.gr_chain == 2, "tint stacking");
 	GR_Expect(GR_HeatAt(self, self.gr_hold + 1) == 24, "timed decay");
 	rocket.gr_gibs = 8;
 	self.gr_laugh_at = time + 0.05;
+	GR_RecordKill(self, time);
 	GR_GradeBlast(rocket);
 	GR_Expect(self.gr_laugh_at == time + 0.05 && !self.gr_pending, "queued laugh postponed");
 	self.gr_call_ready = time + 1;
@@ -313,6 +342,7 @@ void() GR_TestRun =
 	GR_PlayerLaugh();
 	GR_Expect(!self.gr_laugh_at && self.gr_alt_laugh && self.gr_laugh_ready == time + 4, "first laugh or cooldown");
 	GR_GradeBlast(rocket);
+	GR_RecordKill(self, time);
 	GR_Expect(!self.gr_laugh_at, "repeated laugh too early");
 	GR_Fade();
 	GR_Expect(self.gr_best == 8 && self.gr_longest == 4 && !self.gr_pending, "muted scoring");
@@ -333,10 +363,13 @@ void() GR_TestRun =
 	GR_Expect(self.gr_heat > 0 && self.gr_pending == 8, "voice and tint restored");
 	GR_GradeBlast(rocket);
 	GR_Expect(!self.gr_laugh_at, "laugh cooldown ignored");
-	// Reach the cooldown boundary while the same streak is still active.
-	self.gr_laugh_ready = time;
-	GR_GradeBlast(rocket);
-	GR_Expect(self.gr_chain == 4 && self.gr_laugh_at > time && !self.gr_pending, "no repeat laugh in a long streak");
+	// Keep fighting during cooldown. A new single kill at the boundary
+	// can trigger the second laugh without any new multikill.
+	for (n = 1; n < 6; n = n + 1)
+		GR_RecordKill(self, time + n * 0.6);
+	GR_Expect(!self.gr_laugh_at, "cooldown ended early");
+	GR_RecordKill(self, time + 4);
+	GR_Expect(self.gr_laugh_at > time + 4 && !self.gr_pending, "no repeat laugh");
 	self.gr_laugh_at = self.gr_call_ready = time;
 	GR_PlayerLaugh();
 	GR_Expect(!self.gr_alt_laugh && self.gr_call_ready > time + 2.78, "alternate laugh");

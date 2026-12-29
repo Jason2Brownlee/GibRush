@@ -1,6 +1,7 @@
 // Gib Rush | Solo resurrection, rocket awards and Bloodlust.
 float GR_LAUGH_GAP = 4; // seconds from the last actual laugh
-float GR_LAUGH_CHAIN = 2; // Bloodlust
+float GR_LAUGH_WINDOW = 4; // six player kills within this many seconds
+float GR_REACTION_DELAY = 0.23; // let the blast subside
 float GR_ANNOUNCER = 7;
 float GR_CALL_GAP = 1.85; // longest call is 1.80 seconds
 float GR_CHAIN_WINDOW = 3;
@@ -8,6 +9,9 @@ float GR_MAX_TINT = 80;   // Quake uses a 0..255 blend
 float GR_FADE = 12;       // tint units per second
 .float gr_rain_at, gr_laugh_at, gr_laugh_ready;
 .float gr_alt_laugh, gr_alt_scream;
+// Expiry times for the previous five kills, newest first. The next kill
+// makes six if the oldest one is still in the rolling window.
+.float gr_kill1, gr_kill2, gr_kill3, gr_kill4, gr_kill5;
 .float gr_muted, gr_call_at, gr_call_ready, gr_pending;
 .float gr_pending_chain, gr_voice_until, gr_duck_until;
 .float gr_chain, gr_chain_until;
@@ -111,8 +115,30 @@ void() GR_Fade =
 	}
 };
 
+// Called once per monster death, independently of rocket gib awards.
+// Keep counting through cooldown, but only a new kill can start a laugh.
+void(entity p, float now) GR_RecordKill =
+{
+	if (!GR_Active() || p.classname != "player" || p.deadflag || p.health <= 0)
+		return;
+
+	if (p.gr_kill5 > 0 && p.gr_kill5 >= now &&
+	    !p.gr_laugh_at && now >= p.gr_laugh_ready)
+	{
+		p.gr_pending = 0;
+		p.gr_laugh_at = now + GR_REACTION_DELAY;
+	}
+	p.gr_kill5 = p.gr_kill4;
+	p.gr_kill4 = p.gr_kill3;
+	p.gr_kill3 = p.gr_kill2;
+	p.gr_kill2 = p.gr_kill1;
+	p.gr_kill1 = now + GR_LAUGH_WINDOW;
+};
+
 void() GR_EndStreak =
 {
+	self.gr_kill1 = self.gr_kill2 = self.gr_kill3 = 0;
+	self.gr_kill4 = self.gr_kill5 = 0;
 	self.gr_pending = self.gr_chain = self.gr_heat = self.gr_shade = 0;
 	self.gr_rain_at = self.gr_laugh_at = self.gr_duck_until = 0;
 	GR_Tint(0);
@@ -189,16 +215,11 @@ void(entity rocket) GR_GradeBlast =
 		p.gr_tint_at = 0;
 	}
 
-	// Bloodlust and later multikills can trigger a laugh. A busy fight
-	// must not keep postponing a laugh that's already queued.
-	if (p.gr_laugh_at)
+	// If the voice channel is free, the shot that earns the laugh can
+	// still get its award first. Later hits cannot keep delaying the laugh.
+	if (p.gr_laugh_at && (time < p.gr_call_ready ||
+	    time + GR_REACTION_DELAY > p.gr_laugh_at))
 		return;
-	if (p.gr_chain >= GR_LAUGH_CHAIN && time >= p.gr_laugh_ready)
-	{
-		p.gr_pending = 0;
-		p.gr_laugh_at = time + 0.20;
-		return;
-	}
 
 	// Keep just the latest eligible hit while another phrase is playing.
 	// Never play a stale award after the fight. Records get their own title.
@@ -207,7 +228,7 @@ void(entity rocket) GR_GradeBlast =
 	p.gr_pending = n;
 	p.gr_pending_chain = p.gr_chain;
 	if (record) p.gr_pending_chain = 0;
-	p.gr_call_at = time + 0.23;
+	p.gr_call_at = time + GR_REACTION_DELAY;
 	p.gr_voice_until = time + 1.30;
 };
 
@@ -217,7 +238,7 @@ void() GR_PlayerLaugh =
 {
 	if (!self.gr_laugh_at)
 		return;
-	if (self.deadflag || self.health <= 0 || time > self.gr_chain_until)
+	if (self.deadflag || self.health <= 0 || time > self.gr_laugh_at + 2.5)
 	{
 		self.gr_laugh_at = 0;
 		return;
@@ -245,7 +266,7 @@ void() GR_Speak =
 {
 	if (!self.gr_pending)
 		return;
-	if (self.gr_muted || self.gr_laugh_at || time > self.gr_voice_until)
+	if (self.gr_muted || time > self.gr_voice_until)
 	{
 		self.gr_pending = 0;
 		return;
@@ -312,6 +333,6 @@ void() GR_EffectsFrame =
 		self.gr_rain_at = 0;
 	}
 	GR_Fade();
-	GR_PlayerLaugh();
 	GR_Speak();
+	GR_PlayerLaugh();
 };
