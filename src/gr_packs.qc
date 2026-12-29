@@ -2,13 +2,13 @@
 // No runtime calls to monster_* constructors. Those functions precache assets,
 // which is illegal after loading. Copy only the already initialized combat data.
 
-// Run on first entry or on a dedicated think tick, never inline in damage
-// or trigger code. A nested findradius would corrupt splash traversal.
+// Run placement on a dedicated think tick, never inline in damage or
+// trigger code. A nested findradius would corrupt splash traversal.
 void() FoundTarget;
 void(vector org) spawn_tfog;
 .entity gr_ticket;
 .float gr_seed_health, gr_packed, gr_source;
-float gr_placed, intermission_running;
+float gr_placed, gr_packs_pending, intermission_running;
 .float gr_full_health, gr_is_backup, gr_needed, gr_retry;
 .string gr_kind, gr_mesh;
 entity gr_start, gr_player;
@@ -226,7 +226,7 @@ float(float left, entity avoid, float wave) GR_Fill =
 
 void(float triggered) GR_AddPack =
 {
-	local entity goal, avoid;
+	local entity goal;
 	local float left;
 
 	if (gr_extras - gr_reinforced >= GR_EXTRA_LIMIT)
@@ -247,45 +247,8 @@ void(float triggered) GR_AddPack =
 		return;
 	if (!triggered && self.groundentity != world)
 		return;
-	avoid = world;
-	if (triggered)
-		avoid = gr_player;
 	self.gr_packed = TRUE;
-	GR_Fill(left, avoid, FALSE);
-};
-
-// Walkers mark themselves during the settling frames. PutClientInServer
-// runs after item placement and before Quake sends STAT_TOTALMONSTERS.
-// Only originals are marked. A respawn cannot repopulate the level.
-
-void(entity start) GR_PlacePacks =
-{
-	local entity client;
-
-	if (gr_placed || !GR_Active())
-		return;
-	gr_placed = TRUE;
-	// Queue the entry banner once, even with packs disabled. PlayerPostThink
-	// sends it after sign-on. Returning from death skips this block.
-	self.gr_report_pending = TRUE;
-	gr_normal = total_monsters;
-	gr_start = start;
-	gr_player = self;
-	gr_map_pack = GR_PackSize();
-	if (gr_map_pack <= 1)
-		return;
-
-	client = self;
-	self = nextent(world);
-	while (self)
-	{
-		if (self.gr_source && self.movetype == MOVETYPE_STEP)
-			GR_AddPack(FALSE);
-		if (gr_extras - gr_reinforced >= GR_EXTRA_LIMIT)
-			break;
-		self = nextent(self);
-	}
-	self = client;
+	GR_Fill(left, gr_player, FALSE);
 };
 
 void() GR_SendTotal =
@@ -293,6 +256,59 @@ void() GR_SendTotal =
 	WriteByte(MSG_ALL, GR_SVC_UPDATESTAT);
 	WriteByte(MSG_ALL, GR_STAT_TOTALMONSTERS);
 	WriteLong(MSG_ALL, total_monsters);
+};
+
+// Each think gets its own QuakeC instruction budget. A crowded map can
+// exceed the runaway limit if one call searches all 52 spots per walker.
+void() GR_EntryPackThink =
+{
+	local entity timer;
+	timer = self;
+	self = timer.owner;
+	if (self.gr_source && self.movetype == MOVETYPE_STEP)
+		GR_AddPack(FALSE);
+	self = timer;
+	remove(timer);
+
+	// Sign-on sent the original count. Publish the final count just once.
+	gr_packs_pending = gr_packs_pending - 1;
+	if (!gr_packs_pending)
+	{
+		if (gr_extras) GR_SendTotal();
+		gr_player.gr_report_pending = TRUE;
+	}
+};
+
+// Queue only original walkers, once per map, after the items have settled.
+void(entity start) GR_PlacePacks =
+{
+	local entity walker, timer;
+
+	if (gr_placed || !GR_Active())
+		return;
+	gr_placed = TRUE;
+	gr_normal = total_monsters;
+	gr_start = start;
+	gr_player = self;
+	gr_map_pack = GR_PackSize();
+	if (gr_map_pack > 1)
+	{
+		walker = nextent(world);
+		while (walker)
+		{
+			if (walker.gr_source && walker.movetype == MOVETYPE_STEP)
+			{
+				timer = spawn();
+				timer.owner = walker;
+				timer.think = GR_EntryPackThink;
+				timer.nextthink = time + 0.001;
+				gr_packs_pending = gr_packs_pending + 1;
+			}
+			walker = nextent(walker);
+		}
+	}
+	if (!gr_packs_pending)
+		self.gr_report_pending = TRUE;
 };
 
 // A relay can fire during T_RadiusDamage or while a teleporter is moving

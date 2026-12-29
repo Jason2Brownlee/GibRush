@@ -1,4 +1,4 @@
-GIB RUSH  0.8.3
+GIB RUSH  0.8.4
 A single-player Quake mod by Jason Brownlee
 
 - Fight packs of monsters and teleporting reinforcements.

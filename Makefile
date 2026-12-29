@@ -1,4 +1,4 @@
-VERSION   = 0.8.3
+VERSION   = 0.8.4
 QUAKE_DIR ?= $(HOME)/Games/Quake
 ifeq ($(shell uname),Darwin)
 QUAKE     ?= $(QUAKE_DIR)/QuakeSpasm-SDL2.app
@@ -90,7 +90,7 @@ dist: build stage
 
 snapshot: stage
 	mkdir -p build/gibrush/images
-	cp images/GibRush-Title.jpg build/gibrush/images/
+	cp images/* build/gibrush/images/
 	cp Makefile local.mk.example .gitignore README.md build/gibrush/
 	cd build && zip -qr - $(COMMON) gibrush/images gibrush/Makefile \
 		gibrush/local.mk.example gibrush/.gitignore gibrush/README.md > ../dist/gibrush-project-$(VERSION).zip
