@@ -112,7 +112,8 @@ void() GR_TestReturn =
 	GR_Expect(killed_monsters == test_kills, "map reset");
 	T_Damage(self, world, world, 200);
 	GR_Expect(self.health == 100, "no spawn grace");
-	GR_Expect(gr_live > 0 && self.gr_report_pending, "lost debris or return report");
+	GR_Expect(gr_live > 0, "lost debris on return");
+	GR_Expect(!self.gr_report_pending, "respawn repeated the entry banner");
 	GR_Expect(gr_oldest.gr_expires == test_first_deadline, "respawn replaced old debris");
 	// Reject a hazard and an occupied fallback, then try the older footprint.
 	self.gr_steps = 2;
@@ -185,15 +186,12 @@ void() GR_TestRun =
 			GR_Expect(!self.impulse && self.weapon == IT_ROCKET_LAUNCHER, "weapon switching");
 		}
 	}
-	GR_Expect(!GR_Award(2,1,0) && GR_Award(3,1,0) == "rush/multi.wav", "multi tier");
-	GR_Expect(GR_Award(4,1,0) == "rush/ultra.wav" && GR_Award(8,1,0) == "rush/rush.wav", "ultra and rush");
-	GR_Expect(GR_Award(3,2,0) == "rush/lust.wav" && GR_Award(4,3,0) == "rush/rampage.wav", "streak calls");
-	GR_Expect(GR_Award(5,4,0) == "rush/unstoppable.wav", "fourth chain call");
-	self.impulse = 209;
-	W_WeaponFrame();
-	GR_Expect(self.gr_classic && GR_Award(3,1,self.gr_classic) == "rush/excellent.wav", "classic voice");
-	self.impulse = 209;
-	W_WeaponFrame();
+	GR_Expect(!GR_Award(2,1) && GR_Award(3,1) == "rush/multi.wav", "multi tier");
+	GR_Expect(GR_Award(4,1) == "rush/ultra.wav" && GR_Award(8,1) == "rush/rush.wav", "ultra and rush");
+	GR_Expect(GR_Award(3,2) == "rush/lust.wav" && GR_Award(4,3) == "rush/rampage.wav", "streak calls");
+	GR_Expect(GR_Award(5,4) == "rush/unstoppable.wav", "fourth chain call");
+	GR_Expect(GR_Award(5,1) == "rush/massacre.wav" && GR_Award(6,1) == "rush/bath.wav", "massacre and bloodbath");
+	GR_Expect(GR_Award(7,1) == "rush/annihilate.wav", "annihilation");
 	// Dispatch pack and voice controls even while firing.
 	self.attack_finished = time + 1;
 	self.impulse = 207;

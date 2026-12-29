@@ -16,17 +16,9 @@ QUAKE_DIR = Path(os.environ["QUAKE_DIR"]).expanduser().resolve()
 SOURCE = sorted((ROOT / "src").glob("*.qc")) + [ROOT / "src/progs.src"]
 
 
-SOUNDS = [ROOT / "sound/gibrush" / name for name in (
-    "excellent.wav", "impressive.wav", "perfect.wav", "voc_holyshit.wav",
-    "credits.txt", "GPL-2.txt", "openarena-copyright.txt", "SOURCE.txt",
-)]
-
-
-# Keep original OpenArena recordings and notices with the runtime mixes.
-SOUNDS += [ROOT / "sound/rush" / (name + ".wav") for name in (
+SOUNDS = [ROOT / "sound/rush" / (name + ".wav") for name in (
     "multi", "ultra", "massacre", "bath", "annihilate", "rush",
-    "lust", "rampage", "unstoppable", "excellent", "impressive",
-    "perfect", "voc_holyshit",
+    "lust", "rampage", "unstoppable",
 )]
 
 

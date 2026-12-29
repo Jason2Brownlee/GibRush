@@ -1,4 +1,4 @@
-GIB RUSH  0.5.0
+GIB RUSH  0.5.1
 A single-player Quake mod by Jason Brownlee
 
 Remember that ogre on the other side of the bridge? Now he has
@@ -52,6 +52,9 @@ for the rest of the session.
 To try the new setting on this map, enter restart after confirmation.
 Unlike dying, restarting wipes your progress on the map.
 
+The monster count appears on screen once when you enter a level.
+Use impulse 200 to check the current total at any time.
+
 Pack size includes the original monster. Extras need room to spawn.
 Flyers, swimmers and bosses keep their usual numbers. Each map gets
 up to 192 extra monsters, and every one counts toward the kill total.
@@ -76,9 +79,8 @@ instead of the individual hit. Death ends your streak.
     impulse 200    Check your best rocket and longest streak
     impulse 207    Mute or unmute the announcer
     impulse 208    Turn the red tint off or on
-    impulse 209    Switch between Gib Rush and OpenArena voices
 
-The three toggles take effect immediately for this map.
+Both toggles take effect immediately for this map.
 
 WHERE TO FIND GIB RUSH
 
@@ -90,16 +92,3 @@ About      https://jasonbrownlee.me/
 Email      Jason.Brownlee05@gmail.com
 
 Based on QuakeC 1.06 by id Software. The source code is in src/.
-
-SOUND CREDITS
-
-Nine new Gib Rush calls use an AI-generated voice from OpenAI Sound.
-
-Alternate announcer by Fuzztooth (mancubus.net) for OpenArena.
-Copyright 2008 Fuzztooth and 2005-2012 OpenArena Team.
-https://openarena.ws/
-
-The four OpenArena WAVs and their louder mixes are distributed under
-the GNU GPL version 2 or later. See sound/gibrush/SOURCE.txt, openarena-copyright.txt and
-GPL-2.txt in the same folder. The resurrection uses sounds from
-your own copy of Quake.

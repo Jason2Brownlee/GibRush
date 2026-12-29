@@ -7,7 +7,7 @@ float GR_CHAIN_WINDOW = 3;
 float GR_MAX_TINT = 80;   // Quake uses a 0..255 blend
 float GR_FADE = 12;       // tint units per second
 .float gr_echo, gr_echo_at;
-.float gr_muted, gr_classic, gr_call_at, gr_call_ready, gr_pending;
+.float gr_muted, gr_call_at, gr_call_ready, gr_pending;
 .float gr_pending_chain, gr_voice_until, gr_duck_until;
 .float gr_chain, gr_chain_until;
 .float gr_no_tint, gr_heat, gr_hold, gr_shade, gr_tint_at;
@@ -25,10 +25,6 @@ void() GR_PrecacheVoice =
 	precache_sound("rush/lust.wav");
 	precache_sound("rush/rampage.wav");
 	precache_sound("rush/unstoppable.wav");
-	precache_sound("rush/excellent.wav");
-	precache_sound("rush/impressive.wav");
-	precache_sound("rush/perfect.wav");
-	precache_sound("rush/voc_holyshit.wav");
 };
 
 string(float n) GR_Title =
@@ -48,16 +44,9 @@ string(float streak) GR_Rank =
 	return "BLOODLUST";
 };
 
-string(float n, float streak, float classic) GR_Award =
+string(float n, float streak) GR_Award =
 {
 	if (n < 3) return string_null;
-	if (classic)
-	{
-		if (n >= 8) return "rush/voc_holyshit.wav";
-		if (n >= 6) return "rush/perfect.wav";
-		if (n >= 4) return "rush/impressive.wav";
-		return "rush/excellent.wav";
-	}
 	// Give streak milestones a turn, then go back to individual hits.
 	if (streak == 2) return "rush/lust.wav";
 	if (streak == 3) return "rush/rampage.wav";
@@ -146,16 +135,6 @@ void() GR_ToggleTint =
 		bprint("Bloodlust tint on\n");
 };
 
-void() GR_SwitchVoice =
-{
-	self.impulse = self.gr_pending = 0;
-	self.gr_classic = !self.gr_classic;
-	if (self.gr_classic)
-		bprint("OpenArena announcer selected\n");
-	else
-		bprint("Gib Rush announcer selected\n");
-};
-
 void(entity p, float n, float record) GR_Banner =
 {
 	local string mark;
@@ -226,7 +205,7 @@ void() GR_Speak =
 	}
 	if (time < self.gr_call_at || time < self.gr_call_ready)
 		return;
-	sound(self, GR_ANNOUNCER, GR_Award(self.gr_pending, self.gr_pending_chain, self.gr_classic), 1, ATTN_NONE);
+	sound(self, GR_ANNOUNCER, GR_Award(self.gr_pending, self.gr_pending_chain), 1, ATTN_NONE);
 	self.gr_call_ready = time + GR_CALL_GAP;
 	self.gr_duck_until = time + 1.35;
 	self.gr_pending = 0;

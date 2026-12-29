@@ -188,6 +188,9 @@ void(entity start) GR_PlacePacks =
 	if (gr_placed || !GR_Active())
 		return;
 	gr_placed = TRUE;
+	// Queue the entry banner once, even with packs disabled. PlayerPostThink
+	// sends it after sign-on. Returning from death skips this block.
+	self.gr_report_pending = TRUE;
 	gr_normal = total_monsters;
 	gr_start = start;
 	gr_player = self;

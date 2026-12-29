@@ -37,6 +37,8 @@ The default pack size is four. Want six ogres on that bridge? Open the Quake con
 
 To try the new setting on this map, enter `restart` after confirmation. **Unlike dying, restarting wipes your progress on the map.**
 
+The monster count appears on screen once when you enter a level. Use `impulse 200` to check the current total at any time.
+
 Pack size includes the original monster. Extras need room to spawn. Flyers, swimmers and bosses keep their usual numbers. Each map gets up to 192 extra monsters, and every one counts toward the kill total.
 
 ## Multikills and Bloodlust
@@ -61,9 +63,8 @@ Every qualifying shot gets a banner. The announcer gives each line time to finis
 | `impulse 200` | Check your best rocket and longest streak in the console |
 | `impulse 207` | Mute or unmute the announcer |
 | `impulse 208` | Toggle the Bloodlust tint |
-| `impulse 209` | Switch between the new Gib Rush voice and the OpenArena voice |
 
-The three toggles take effect immediately and last for the current map.
+Both toggles take effect immediately and last for the current map.
 
 ## Development
 
@@ -86,7 +87,3 @@ Gib Rush is based on QuakeC 1.06 by id Software. Copy [local.mk.example](local.m
 ## Author
 
 [Jason Brownlee](https://jasonbrownlee.me/) · [Jason.Brownlee05@gmail.com](mailto:Jason.Brownlee05@gmail.com)
-
-## Sound credits
-
-The nine new Gib Rush calls use an AI-generated voice created with OpenAI Sound. The alternate announcer is **Fuzztooth** (mancubus.net) from [OpenArena](https://openarena.ws/). © 2008 Fuzztooth and © 2005–2012 OpenArena Team. The four OpenArena originals and their louder mixes are distributed under GNU GPL version 2 or later. See [source and credits](sound/gibrush/SOURCE.txt), [notices](sound/gibrush/openarena-copyright.txt) and [licence](sound/gibrush/GPL-2.txt). The resurrection uses sounds from your own copy of Quake.

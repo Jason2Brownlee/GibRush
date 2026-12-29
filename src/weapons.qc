@@ -1278,8 +1278,6 @@ void() W_WeaponFrame =
 			GR_ToggleVoice();
 		else if (self.impulse == 208)
 			GR_ToggleTint();
-		else if (self.impulse == 209)
-			GR_SwitchVoice();
 		else if ((self.impulse >= 1 && self.impulse <= 8) ||
 		         self.impulse == 10 || self.impulse == 12)
 			self.impulse = 0;

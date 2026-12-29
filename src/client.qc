@@ -379,6 +379,7 @@ void() respawn =
 	else
 	{	// Gib Rush: keep the current world and all its triggers alive.
 		GR_Respawn();
+		GR_ReportPopulation(); // Console only. Keep the view clear on return.
 	}
 };
 
@@ -519,10 +520,7 @@ void() PutClientInServer =
 	}
 	DecodeLevelParms ();
 	if (GR_Active())
-	{
 		GR_Loadout();
-		self.gr_report_pending = TRUE;
-	}
 	
 	W_SetCurrentAmmo ();
 
@@ -1163,7 +1161,7 @@ void() PlayerPostThink =
 		GR_EffectsFrame();
 	}
 	if (self.gr_report_pending)
-		GR_SpawnReport();
+		GR_EntryReport();
 
 // do weapon stuff
 

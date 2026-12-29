@@ -109,7 +109,7 @@ void() GR_ReportPopulation =
 
 // Host_Spawn clears the client message after PutClientInServer. Wait for
 // the first playable frame. QuakeSpasm supports multiple strings per print.
-void() GR_SpawnReport =
+void() GR_EntryReport =
 {
 	self.gr_report_pending = FALSE;
 	if (gr_normal > 0)
