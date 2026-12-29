@@ -165,6 +165,8 @@ void() GR_TestRun =
 	setsize(e, '-32 -32 -24', '32 32 40');
 	setorigin(e, test_reserve.origin);
 	size = GR_PackSize();
+	if (!cvar("temp1"))
+		GR_Expect(size == 6, "expected six monsters per pack by default");
 	self = test_player = nextent(world);
 	SetNewParms();
 	PutClientInServer();
@@ -260,7 +262,10 @@ void() GR_TestRun =
 	if (size >= 3)
 	{
 		GR_Expect(self.gr_call_ready > time && !self.gr_pending, "award did not play");
+		// A cooling-down laugh still lets an announcer call queue.
+		self.gr_laugh_ready = time + 1;
 		GR_GradeBlast(rocket);
+		self.gr_laugh_ready = 0;
 		self.gr_call_at = time;
 		GR_Speak();
 		GR_Expect(self.gr_pending == size && self.gr_chain == 2, "cooldown queue");
@@ -289,24 +294,26 @@ void() GR_TestRun =
 	GR_GradeBlast(rocket);
 	GR_Fade();
 	GR_Expect(self.gr_shade == 18 && self.gr_chain == 1, "initial tint");
+	GR_Expect(!self.gr_laugh_at, "laugh before Bloodlust");
+	GR_ToggleVoice();
 	GR_GradeBlast(rocket);
 	GR_Fade();
-	GR_Expect(!self.gr_laugh_at, "laugh before Rampage");
+	GR_Expect(self.gr_laugh_at > time && !self.gr_pending, "missing Bloodlust laugh");
 	GR_Expect(self.gr_shade == 36 && self.gr_chain == 2, "tint stacking");
 	GR_Expect(GR_HeatAt(self, self.gr_hold + 1) == 24, "timed decay");
-	GR_ToggleVoice();
 	rocket.gr_gibs = 8;
+	self.gr_laugh_at = time + 0.05;
 	GR_GradeBlast(rocket);
-	GR_Expect(self.gr_laugh_at > time && !self.gr_pending, "muted player laugh");
+	GR_Expect(self.gr_laugh_at == time + 0.05 && !self.gr_pending, "queued laugh postponed");
 	self.gr_call_ready = time + 1;
 	self.gr_laugh_at = time;
 	GR_PlayerLaugh();
 	GR_Expect(self.gr_laugh_at && !self.gr_alt_laugh, "talked over a live call");
 	self.gr_call_ready = time;
 	GR_PlayerLaugh();
-	GR_Expect(!self.gr_laugh_at && self.gr_alt_laugh && self.gr_laugh_ready > time, "first laugh");
+	GR_Expect(!self.gr_laugh_at && self.gr_alt_laugh && self.gr_laugh_ready == time + 4, "first laugh or cooldown");
 	GR_GradeBlast(rocket);
-	GR_Expect(!self.gr_laugh_at, "repeated laugh in one streak");
+	GR_Expect(!self.gr_laugh_at, "repeated laugh too early");
 	GR_Fade();
 	GR_Expect(self.gr_best == 8 && self.gr_longest == 4 && !self.gr_pending, "muted scoring");
 	GR_Expect(self.gr_shade == GR_MAX_TINT && !GR_HeatAt(self, self.gr_hold + 8), "tint bounds");
@@ -326,12 +333,10 @@ void() GR_TestRun =
 	GR_Expect(self.gr_heat > 0 && self.gr_pending == 8, "voice and tint restored");
 	GR_GradeBlast(rocket);
 	GR_Expect(!self.gr_laugh_at, "laugh cooldown ignored");
-	self.gr_chain_until = time - 1;
+	// Reach the cooldown boundary while the same streak is still active.
 	self.gr_laugh_ready = time;
 	GR_GradeBlast(rocket);
-	GR_GradeBlast(rocket);
-	GR_GradeBlast(rocket);
-	GR_Expect(self.gr_laugh_at > time && !self.gr_pending, "no player priority");
+	GR_Expect(self.gr_chain == 4 && self.gr_laugh_at > time && !self.gr_pending, "no repeat laugh in a long streak");
 	self.gr_laugh_at = self.gr_call_ready = time;
 	GR_PlayerLaugh();
 	GR_Expect(!self.gr_alt_laugh && self.gr_call_ready > time + 2.78, "alternate laugh");

@@ -1,6 +1,6 @@
 // Gib Rush | Solo resurrection, rocket awards and Bloodlust.
-float GR_LAUGH_GAP = 8; // seconds from the last actual laugh
-float GR_LAUGH_CHAIN = 3; // Rampage
+float GR_LAUGH_GAP = 4; // seconds from the last actual laugh
+float GR_LAUGH_CHAIN = 2; // Bloodlust
 float GR_ANNOUNCER = 7;
 float GR_CALL_GAP = 1.85; // longest call is 1.80 seconds
 float GR_CHAIN_WINDOW = 3;
@@ -189,9 +189,11 @@ void(entity rocket) GR_GradeBlast =
 		p.gr_tint_at = 0;
 	}
 
-	// Give the player one reaction at Rampage. Let the current line finish
-	// and leave the banner visible. Announcer mute only affects channel 7.
-	if (p.gr_chain == GR_LAUGH_CHAIN && time >= p.gr_laugh_ready)
+	// Bloodlust and later multikills can trigger a laugh. A busy fight
+	// must not keep postponing a laugh that's already queued.
+	if (p.gr_laugh_at)
+		return;
+	if (p.gr_chain >= GR_LAUGH_CHAIN && time >= p.gr_laugh_ready)
 	{
 		p.gr_pending = 0;
 		p.gr_laugh_at = time + 0.20;
@@ -200,7 +202,7 @@ void(entity rocket) GR_GradeBlast =
 
 	// Keep just the latest eligible hit while another phrase is playing.
 	// Never play a stale award after the fight. Records get their own title.
-	if (p.gr_muted || p.gr_laugh_at)
+	if (p.gr_muted)
 		return;
 	p.gr_pending = n;
 	p.gr_pending_chain = p.gr_chain;

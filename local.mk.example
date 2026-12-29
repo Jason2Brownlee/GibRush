@@ -6,4 +6,4 @@ QUAKE_DIR = $(HOME)/Games/Quake
 # REPO_URL = https://github.com/OWNER/REPOSITORY
 MAP = e1m1
 SKILL = 1
-PACK = 4
+# PACK = 6

@@ -2,7 +2,7 @@
 // Search for "GR_" at the call sites in id's code. Keep NetQuake builtins.
 
 // temp1 selects the TOTAL size of each pack at map load. 0 = default.
-float GR_DEFAULT_PACK = 4;
+float GR_DEFAULT_PACK = 6;
 float GR_MAX_PACK = 6;
 float GR_EXTRA_LIMIT = 192;     // per map, never replenished
 float GR_START_CLEARANCE = 128;

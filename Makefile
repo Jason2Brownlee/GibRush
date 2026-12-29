@@ -1,11 +1,11 @@
 # Gib Rush. GNU make 3.81+ (including Apple's /usr/bin/make).
-VERSION   = 0.6.0
+VERSION   = 0.6.1
 QUAKE_DIR ?= $(HOME)/Games/Quake
 QUAKE     ?=
 QCC       ?=
 MAP       ?= e1m1
 SKILL     ?= 1
-PACK      ?= 4
+PACK      ?= 6
 REPO_URL  ?=
 PYTHON    ?= python3
 

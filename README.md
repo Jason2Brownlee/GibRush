@@ -14,7 +14,7 @@ Gib three monsters with one rocket for a **Multi Kill**. Get four for an **Ultra
 
 Land another multikill within three seconds and **Bloodlust** kicks in. Keep going for Rampage and Unstoppable. The faster you tear through a crowd, the deeper the screen turns red. Stop firing and the red slowly drains away.
 
-By the third multikill, you might hear someone laughing through the explosions. **That’s you.**
+By the second multikill, you might hear someone laughing through the explosions. **That’s you.**
 
 **Blow yourself up?** Hell spits you right back out. You hear the crack of a telefrag, then your own scream as the screen flashes red and blood rains down. You’re back where you died, facing the same way.
 
@@ -26,16 +26,16 @@ The level keeps running. Dead monsters stay dead. Gibs stick around for up to th
 
 ## How many monsters?
 
-The default pack size is four. Want six ogres on that bridge? Open the Quake console and enter `impulse 206`. Close the console and wait for confirmation. Your choice takes effect on the next map and lasts for the rest of the session.
+The default pack size is six. For smaller fights, enter `impulse 204` in the Quake console to try packs of four. Close the console and wait for confirmation. Your choice takes effect on the next map and lasts for the rest of the session.
 
 | Command | What you get |
 | --- | --- |
 | `impulse 201` | Original monsters, same ridiculous rockets |
 | `impulse 202` | Packs of up to two |
 | `impulse 203` | Packs of up to three |
-| `impulse 204` | Packs of up to four (default) |
+| `impulse 204` | Packs of up to four |
 | `impulse 205` | Packs of up to five |
-| `impulse 206` | Packs of up to six |
+| `impulse 206` | Packs of up to six (default) |
 
 To try the new setting on this map, enter `restart` after confirmation. **Unlike dying, restarting wipes your progress on the map.**
 
@@ -60,7 +60,7 @@ A streak counts rockets that gib at least three monsters each. Land them no more
 
 Every qualifying shot gets a banner. The announcer can call out a streak milestone instead of the individual hit.
 
-At Rampage, your third multikill in a streak, your character can break into a manic laugh. You can hear it once per streak, at least eight seconds apart. Muting the announcer leaves your laughs and screams on.
+Your second multikill in a streak triggers a manic laugh. Keep the streak alive and another multikill can set you off again once four seconds have passed since the last laugh. Muting the announcer leaves your laughs and screams on.
 
 | Command | Effect |
 | --- | --- |
@@ -77,7 +77,7 @@ Gib Rush is based on QuakeC 1.06 by id Software. Copy [local.mk.example](local.m
 | Command | Action |
 | --- | --- |
 | `make build` | Compile the mod |
-| `make run PACK=6` | Build and play with the largest packs |
+| `make run` | Build and play with packs of up to six by default |
 | `make test` | Run the gameplay tests |
 | `make snapshot` | Zip the source repository |
 

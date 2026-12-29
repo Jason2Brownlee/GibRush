@@ -49,7 +49,7 @@ def smoke(root, quake_dir, compile_game, binary, engine_args):
         # Disable listening immediately and explicitly select solo QC rules.
         args = engine_args(binary, base, game.name)
         args += ["-dedicated", "2", "-port", "0"]
-        for count in (1, 4, 6):
+        for count in (0, 1, 4, 6):
             (game / "autoexec.cfg").write_text(
                 "listen 0\ndeveloper 1\ndeathmatch 0\ncoop 0\n"
                 f"temp1 {count}\nmap grtest\n"

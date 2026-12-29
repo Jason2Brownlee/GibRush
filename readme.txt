@@ -1,4 +1,4 @@
-GIB RUSH  0.6.0
+GIB RUSH  0.6.1
 A single-player Quake mod by Jason Brownlee
 
 Remember that ogre on the other side of the bridge? Now he has
@@ -24,7 +24,7 @@ Keep going for Rampage and Unstoppable. The faster you tear through a
 crowd, the deeper the screen turns red. Stop firing and the red slowly
 drains away.
 
-By the third multikill, you might hear someone laughing through the
+By the second multikill, you might hear someone laughing through the
 explosions. That's you.
 
 Blow yourself up? Hell spits you right back out. You hear the crack of
@@ -40,17 +40,17 @@ up to three minutes, so you can admire your handiwork.
 
 HOW MANY MONSTERS?
 
-The default pack size is four. Want six ogres on that bridge? Open
-the Quake console and enter impulse 206. Close the console and wait
+The default pack size is six. For smaller fights, enter impulse 204
+in the Quake console to try packs of four. Close the console and wait
 for confirmation. Your choice takes effect on the next map and lasts
 for the rest of the session.
 
     impulse 201    Original monsters, same ridiculous rockets
     impulse 202    Packs of up to two
     impulse 203    Packs of up to three
-    impulse 204    Packs of up to four (default)
+    impulse 204    Packs of up to four
     impulse 205    Packs of up to five
-    impulse 206    Packs of up to six
+    impulse 206    Packs of up to six (default)
 
 To try the new setting on this map, enter restart after confirmation.
 Unlike dying, restarting wipes your progress on the map.
@@ -79,9 +79,10 @@ The red tint starts on your first multikill. It has no effect on your
 health, damage or aim. The announcer sometimes calls out a streak
 instead of the individual hit. Death ends your streak.
 
-At Rampage, your third multikill in a streak, your character can break
-into a manic laugh. You can hear it once per streak, at least eight
-seconds apart. Muting the announcer leaves your laughs and screams on.
+Your second multikill in a streak triggers a manic laugh. Keep the
+streak alive and another multikill can set you off again once four
+seconds have passed since the last laugh. Muting the announcer leaves
+your laughs and screams on.
 
     impulse 200    Check your best rocket and longest streak
     impulse 207    Mute or unmute the announcer
