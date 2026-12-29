@@ -1,8 +1,12 @@
 # Gib Rush
 
-A single-player Quake mod by [Jason Brownlee](https://jasonbrownlee.me/).
-
 ![Gib Rush](images/GibRush-Title.jpg)
+
+* Teaser: https://youtu.be/QXrVNTRIQmY?si=kpb6HdH3l3NISIXD
+* Trailer: https://youtu.be/5xign7kr80Y?si=sCXYdbGH5kvQ28wM
+* Download: https://github.com/Jason2Brownlee/GibRush/releases
+
+A single-player Quake mod by [Jason Brownlee](https://jasonbrownlee.me/).
 
 Remember that ogre on the other side of the bridge? Now he has friends. You've got one weapon. A rocket launcher that never runs dry.
 
