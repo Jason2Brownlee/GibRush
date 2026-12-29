@@ -1,120 +1,55 @@
-GIB RUSH  0.8.2
+GIB RUSH  0.8.3
 A single-player Quake mod by Jason Brownlee
 
-Remember that ogre on the other side of the bridge? Now he has
-friends. You've got one weapon. A rocket launcher that never runs dry.
+- Fight packs of monsters and teleporting reinforcements.
+- Your only weapon is a rapid-fire rocket launcher with unlimited
+  ammo and 4x damage against monsters. Quad Damage stacks.
+- Gib three or more monsters with one rocket for a multikill.
+  Score another within three seconds for Bloodlust.
+- Respawn near where you died. You keep your keys and kills.
+  You lose armor and power-ups.
 
-Gib Rush packs the original Quake levels with more monsters. Hunt
-down the keys, find the secrets and blast your way to the exit. Even
-the monsters teleporting in behind you can bring a whole pack.
+PLAY
 
-Your rockets fire faster and deal four times the usual damage to
-monsters. Pick up Quad Damage and the two bonuses stack. Just leave
-a little room between you and whatever you're aiming at.
+Extract the ZIP into your Quake folder so gibrush sits beside id1.
+Start QuakeSpasm with -game gibrush, or type "game gibrush" in the
+console. Start a new single-player game and pick your usual skill.
 
-The launcher stays in your hands for the whole game. Run straight over
-a nailgun and keep firing.
+MONSTER COUNT
 
-Gib three monsters with one rocket for a Multi Kill. Get four for an
-Ultra Kill. Catch two packs crossing a doorway and see how many you
-can get with a single shot.
+Try the defaults first. Skill sets the starting monsters on each map.
+Gib Rush adds walkers in packs of up to six, including the original,
+where space allows. Flyers, swimmers and bosses stay at normal numbers.
 
-Land another multikill within three seconds and Bloodlust kicks in.
-Keep going for Rampage and Unstoppable. The faster you tear through a
-crowd, the deeper the screen turns red. Stop firing and the red slowly
-drains away.
+Open the console (~) to change skill or pack size.
 
-Kill six monsters in four seconds and you might hear someone laughing
-through the explosions. That's you.
+    skill 0        Easy
+    skill 1        Normal
+    skill 2        Hard
+    skill 3        Nightmare (same monster spawns as Hard)
 
-Listen between shots. Your heart pounds faster as the kills pile up
-and you take hits. Clear the room and you'll hear yourself catch
-your breath.
-
-Every dozen walkers you kill can bring in four more of the last
-monster you dropped. They teleport in one at a time, about two
-seconds apart. You can run straight through the flashes without
-getting telefragged. Watch out for what comes through.
-
-Even a grunt can blow you to pieces. Your head goes flying, then a
-second burst of gibs erupts where you stood.
-
-Blow yourself up? Hell spits you right back out. You hear the crack of
-a telefrag, then your own scream as the screen flashes red and blood
-rains down. You're back where you died, facing the same way.
-
-If your spot is blocked or unsafe, you can land a few steps back or at
-the level entrance. You return with 100 health, two seconds of
-protection and your unused keys. You lose armor and power-ups.
-
-The level keeps running. Dead monsters stay dead. Gibs stick around for
-up to three minutes, so you can admire your handiwork.
-
-HOW MANY MONSTERS?
-
-The default pack size is six. For smaller fights, enter impulse 204
-in the Quake console to try packs of four. Close the console and wait
-for confirmation. Your choice takes effect on the next map and lasts
-for the rest of the session.
-
-    impulse 201    Original monsters, same ridiculous rockets
+    impulse 201    Original monsters only, no reinforcements
     impulse 202    Packs of up to two
     impulse 203    Packs of up to three
     impulse 204    Packs of up to four
     impulse 205    Packs of up to five
     impulse 206    Packs of up to six (default)
 
-To try the new setting on this map, enter restart after confirmation.
-Unlike dying, restarting wipes your progress on the map.
+After an impulse, close the console and wait for confirmation.
+Pack size lasts for the session. Both settings take effect on the
+next map. To apply them now, type "restart" in the console.
+This resets your progress on the current map.
 
-The monster count appears on screen once when you enter a level.
-Use impulse 200 to check the current total at any time.
+STATS AND EFFECTS
 
-Pack size includes the original monster. If a pack won't fit, the
-monsters spread out into nearby open space. Flyers, swimmers and
-bosses keep their usual numbers.
+    impulse 200    Show monster counts, pack sizes and personal bests
+    impulse 207    Toggle the announcer
+    impulse 208    Toggle the red Bloodlust tint
 
-Each map has room for up to 192 extra pack members, including
-ambushes. Reinforcements get a separate allowance of up to 48. They
-count toward the kill total and can't call in more reinforcements. A
-pack size of one turns both off.
+Both toggles apply immediately and last for this map.
+Muting the announcer leaves your heartbeat, laughter and breathing on.
 
-MULTIKILLS AND BLOODLUST
-
-    3 monsters     Multi Kill
-    4 monsters     Ultra Kill
-    5 monsters     Massacre
-    6 monsters     Bloodbath
-    7 monsters     Annihilation
-    8 or more      Gib Rush
-
-Each award counts monsters gibbed with one rocket. Watch for NEW BEST
-when you beat your record. Your best rocket and longest streak carry
-through deaths and normal level exits. A new game resets them.
-
-The red tint starts on your first multikill. It has no effect on your
-health, damage or aim. The announcer sometimes calls out a streak
-instead of the individual hit. Death ends your streak.
-
-The laugh follows your kill rate. One rocket can take out six
-monsters, or you can pick them off one at a time. Every monster you
-kill in the last four seconds counts, even if it stays in one piece.
-Laughs are at least four seconds apart. Muting the announcer leaves
-all player sounds on.
-
-    impulse 200    Check monster counts, reinforcements and records
-    impulse 207    Mute or unmute the announcer
-    impulse 208    Turn the red tint off or on
-
-Both toggles take effect immediately for this map.
-
-WHERE TO FIND GIB RUSH
-
-Download the mod from its homepage
 https://github.com/Jason2Brownlee/GibRush
+Jason.Brownlee05@gmail.com
 
-Author     Jason Brownlee
-About      https://jasonbrownlee.me/
-Email      Jason.Brownlee05@gmail.com
-
-Based on QuakeC 1.06 by id Software. The source code is in src/.
+Based on QuakeC 1.06 by id Software. Source included in src/.

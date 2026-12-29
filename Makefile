@@ -1,43 +1,99 @@
-# Gib Rush. GNU make 3.81+ (including Apple's /usr/bin/make).
-VERSION   = 0.8.2
+VERSION   = 0.8.3
 QUAKE_DIR ?= $(HOME)/Games/Quake
-QUAKE     ?=
-QCC       ?=
+ifeq ($(shell uname),Darwin)
+QUAKE     ?= $(QUAKE_DIR)/QuakeSpasm-SDL2.app
+else
+QUAKE     ?= quakespasm
+endif
+QCC       ?= $(shell command -v fteqcc)
 MAP       ?= e1m1
 SKILL     ?= 2
 PACK      ?= 6
 PLAY_RES  ?= 1920x1080
 PLAY_MODE ?= fullscreen
-REPO_URL  ?=
-PYTHON    ?= python3
 
 -include local.mk
 
-export QUAKE_DIR QUAKE QCC MAP SKILL PACK PLAY_RES PLAY_MODE REPO_URL VERSION
+.PHONY: build compiler install run play stage release dist snapshot clean
 
-.PHONY: build compiler run play release dist snapshot test clean
 build:
-	@$(PYTHON) scripts/project.py build
+	mkdir -p build/sound/rush
+	cp sound/rush/*.wav build/sound/rush/
+	rm -f build/progs.dat
+	cd src && "$(QCC)" -o ../build/progs.dat
+	test -s build/progs.dat
 
-compiler:
-	@sh scripts/compiler.sh
+# Build FTEQCC locally if it isn't on PATH and QCC wasn't set.
+ifeq ($(QCC),)
+QCC = $(CURDIR)/.tools/fteqcc
+build: compiler
+endif
 
-run: build
-	@$(PYTHON) scripts/project.py run
+compiler: .tools/fteqcc
+.tools/fteqcc:
+	mkdir -p .tools
+	curl -fL https://deb.debian.org/debian/pool/main/f/fteqcc/fteqcc_20251105.orig.tar.gz -o .tools/fteqcc.tar.gz
+	echo "9a2fdbd732ea251ee744a734aec546512fc13b98f83640d2d4f64760d40809f6  .tools/fteqcc.tar.gz" | shasum -a 256 -c -
+	tar -xzf .tools/fteqcc.tar.gz -C .tools
+	$(MAKE) -C .tools/fteqcc-20251105 qcc BASE_LDFLAGS=-lz
+	cp .tools/fteqcc-20251105/fteqcc.bin $@
 
-play: build
-	@$(PYTHON) scripts/project.py play
+GAME = $(QUAKE_DIR)/gibrush-dev
 
-release: build
-	@$(PYTHON) scripts/project.py release
+install: build
+	mkdir -p "$(GAME)/sound/rush"
+	cp build/progs.dat "$(GAME)/"
+	cp build/sound/rush/*.wav "$(GAME)/sound/rush/"
 
-dist: release
+ifneq ($(filter %.app,$(QUAKE)),)
+ENGINE = $(QUAKE)/Contents/MacOS/$(shell /usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$(QUAKE)/Contents/Info.plist")
+else
+ENGINE = $(QUAKE)
+endif
 
-snapshot:
-	@$(PYTHON) scripts/project.py snapshot
+# The macOS launcher parses its arguments twice.
+ifneq ($(findstring .app,$(QUAKE)),)
+BASEDIR = '"$(QUAKE_DIR)"'
+else
+BASEDIR = "$(QUAKE_DIR)"
+endif
 
-test:
-	@$(PYTHON) scripts/project.py test
+LAUNCH = "$(ENGINE)" -nolauncher -basedir $(BASEDIR) -game gibrush-dev -protocol 666
+START = +deathmatch 0 +coop 0 +skill $(SKILL) +temp1 $(PACK) +map $(MAP)
+SIZE = -width $(word 1,$(subst x, ,$(PLAY_RES))) -height $(word 2,$(subst x, ,$(PLAY_RES)))
+ifeq ($(PLAY_MODE),fullscreen)
+MODE = -fullscreen -refreshrate 60 +vid_desktopfullscreen 0
+else
+MODE = -window
+endif
+
+run: install
+	$(LAUNCH) -window -width 1280 -height 720 $(START)
+
+play: install
+	$(LAUNCH) $(SIZE) $(MODE) +host_maxfps 60 $(START)
+
+# Both ZIPs unpack into gibrush/ regardless of the checkout's name.
+stage:
+	rm -rf build/gibrush
+	mkdir -p build/gibrush/src build/gibrush/sound/rush dist
+	cp src/*.qc src/progs.src build/gibrush/src/
+	cp sound/rush/*.wav build/gibrush/sound/rush/
+	sed '1s/.*/GIB RUSH  $(VERSION)/' readme.txt > build/gibrush/readme.txt
+
+COMMON = gibrush/src gibrush/sound gibrush/readme.txt
+
+release: dist
+dist: build stage
+	cp build/progs.dat build/gibrush/
+	cd build && zip -qr - $(COMMON) gibrush/progs.dat > ../dist/gibrush-$(VERSION).zip
+
+snapshot: stage
+	mkdir -p build/gibrush/images
+	cp images/GibRush-Title.jpg build/gibrush/images/
+	cp Makefile local.mk.example .gitignore README.md build/gibrush/
+	cd build && zip -qr - $(COMMON) gibrush/images gibrush/Makefile \
+		gibrush/local.mk.example gibrush/.gitignore gibrush/README.md > ../dist/gibrush-project-$(VERSION).zip
 
 clean:
 	rm -rf build dist

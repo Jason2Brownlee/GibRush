@@ -244,7 +244,6 @@ void() GR_ToggleTint =
 void(entity p, float n, float record) GR_Banner =
 {
 	local string mark;
-	// The dedicated test fixture uses an unconnected slot without a name.
 	if (!p.netname)
 		return;
 	mark = "   Best ";

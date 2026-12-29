@@ -1,13 +1,25 @@
-# Copy to local.mk and edit. Leave paths unquoted, including any spaces.
-QUAKE_DIR = $(HOME)/Games/Quake
-# QUAKE = $(QUAKE_DIR)/QuakeSpasm-SDL2.app
-# QUAKE = /Applications/QuakeSpasm.app/Contents/MacOS/QuakeSpasm
-# QCC = /opt/homebrew/bin/fteqcc
-# REPO_URL = https://github.com/OWNER/REPOSITORY
-MAP = e1m1
-SKILL = 1
-# PACK = 6
+# Copy to local.mk. Leave paths unquoted, even if they contain spaces.
 
-# make play only. Use a supported 60 Hz fullscreen mode or try windowed.
-# PLAY_RES = 1920x1080
-# PLAY_MODE = fullscreen
+# Quake folder containing id1, e.g. $(HOME)/Games/Quake
+QUAKE_DIR = $(HOME)/Games/Quake
+
+# QuakeSpasm app or executable, e.g. /Applications/QuakeSpasm.app or quakespasm
+# QUAKE = $(QUAKE_DIR)/QuakeSpasm-SDL2.app
+
+# FTEQCC executable, e.g. /opt/homebrew/bin/fteqcc. Omit for automatic setup.
+# QCC = /opt/homebrew/bin/fteqcc
+
+# Starting map, e.g. start, e1m1 or e1m2
+MAP = e1m1
+
+# Choose 0 for Easy, 1 for Normal, 2 for Hard or 3 for Nightmare.
+SKILL = 2
+
+# Use 0 for the default, 1 for no extras or 2-6 for the total pack size.
+PACK = 6
+
+# Resolution for make play, e.g. 1920x1080 or 1280x720
+PLAY_RES = 1920x1080
+
+# Use fullscreen or windowed for make play.
+PLAY_MODE = fullscreen
