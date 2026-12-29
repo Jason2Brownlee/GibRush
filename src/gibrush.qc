@@ -4,7 +4,12 @@
 // temp1 selects the TOTAL size of each pack at map load. 0 = default.
 float GR_DEFAULT_PACK = 6;
 float GR_MAX_PACK = 6;
-float GR_EXTRA_LIMIT = 192;     // per map, never replenished
+float GR_EXTRA_LIMIT = 192;     // entry and scripted packs
+float GR_WAVE_KILLS = 12;       // solo walker kills per reinforcement wave
+float GR_WAVE_SIZE = 2;
+float GR_WAVE_LIMIT = 12;       // waves per map, including failed placements
+float GR_WAVE_CLEARANCE = 192;
+float gr_reinforced, gr_waves, gr_wave_kills;
 float GR_START_CLEARANCE = 128;
 float GR_ROCKET_DAMAGE = 4;     // monsters only, after stock splash falloff
 float GR_ROCKET_DELAY = 0.55;
@@ -203,7 +208,37 @@ void(string gibname) GR_Chunks =
 		setsize(piece, '0 0 0', '0 0 0');
 		setorigin(piece, self.origin + '0 0 12');
 		GR_Fling(piece);
+		if (self.classname == "gr_aftershock")
+			piece.velocity = piece.velocity * 1.55;
 	}
+};
+
+// Player deaths get a second burst at the fatal spot. Delay it so the
+// first rocket blast cannot consume both frames' debris allowance.
+void() GR_Aftershock =
+{
+	local float i;
+	particle(self.origin, '0 0 110', 73, 96);
+	for (i = 0; i < 5; i = i + 1)
+	{
+		GR_Chunks("progs/gib1.mdl");
+		if (gr_burst >= GR_BURST_LIMIT) break;
+	}
+	remove(self);
+};
+
+float() crandom;
+void() GR_Shatter =
+{
+	local entity burst;
+	self.velocity = '0 0 510' + crandom() * '230 0 0' + crandom() * '0 230 0';
+	self.avelocity = crandom() * '0 950 0';
+	particle(self.origin + '0 0 24', '0 0 90', 73, 160);
+	burst = spawn();
+	burst.classname = "gr_aftershock";
+	setorigin(burst, self.origin + '0 0 18');
+	burst.think = GR_Aftershock;
+	burst.nextthink = time + 0.09;
 };
 
 void() GR_Head =
@@ -238,6 +273,8 @@ void() GR_Status =
 	bprint("Best rocket ", ftos(self.gr_best), " gibs | longest multikill streak ", ftos(self.gr_longest), "\n");
 	bprint("Extras from triggers ");
 	bprint(ftos(gr_triggered));
+	bprint(" | reinforcements ");
+	bprint(ftos(gr_reinforced));
 	bprint(" | respawns ");
 	bprint(ftos(gr_returns));
 	bprint("\nDebris live ");

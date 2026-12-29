@@ -19,8 +19,69 @@ float GR_FADE = 12;       // tint units per second
 .entity gr_lethal_rocket;
 .float gr_gibs;
 
+// Channels 5 and 6 leave the player voice and award calls free.
+float GR_HEART = 5;
+float GR_BREATH = 6;
+float GR_PULSE_MAX = 12;
+float GR_RECOVER_DELAY = 4;
+.float gr_pulse, gr_activity, gr_beat_at, gr_winded, gr_breath_until;
+
+float(entity p, float now) GR_PulseAt =
+{
+	local float strength;
+	strength = p.gr_pulse - (now - p.gr_activity);
+	if (strength < 0) return 0;
+	return strength;
+};
+
+float(float strength) GR_BeatInterval =
+{
+	// 75 to 150 BPM. One sample contains both halves of a heartbeat.
+	return 60 / (75 + 75 * strength / GR_PULSE_MAX);
+};
+
+void(entity p, float now, float amount) GR_Stress =
+{
+	if (p.gr_breath_until > now)
+		sound(p, GR_BREATH, "misc/null.wav", 1, ATTN_NONE);
+	p.gr_breath_until = 0;
+	p.gr_pulse = GR_PulseAt(p, now) + amount;
+	if (p.gr_pulse > GR_PULSE_MAX) p.gr_pulse = GR_PULSE_MAX;
+	p.gr_activity = now;
+	if (p.gr_pulse >= 7) p.gr_winded = TRUE;
+};
+
+void(float now) GR_Heartbeat =
+{
+	local float strength;
+	if (!self.gr_pulse) return;
+	strength = GR_PulseAt(self, now);
+	if (self.gr_winded && now >= self.gr_activity + GR_RECOVER_DELAY &&
+	    now >= self.gr_call_ready && !self.gr_laugh_at && !self.gr_pending)
+	{
+		self.gr_winded = FALSE;
+		if (self.waterlevel < 3)
+		{
+			sound(self, GR_BREATH, "rush/breath.wav", 0.75, ATTN_NORM);
+			self.gr_breath_until = now + 3.11;
+		}
+	}
+	if (strength <= 0)
+	{
+		self.gr_pulse = self.gr_beat_at = self.gr_winded = 0;
+		return;
+	}
+	// Ignore isolated kills. Once audible, let the pulse fade to silence.
+	if (!self.gr_beat_at && strength < 4) return;
+	if (now < self.gr_beat_at) return;
+	sound(self, GR_HEART, "rush/beat.wav", 0.12 + 0.70 * strength / GR_PULSE_MAX, ATTN_NONE);
+	self.gr_beat_at = now + GR_BeatInterval(strength);
+};
+
 void() GR_PrecacheVoice =
 {
+	precache_sound("rush/beat.wav");
+	precache_sound("rush/breath.wav");
 	precache_sound("rush/return1.wav");
 	precache_sound("rush/return2.wav");
 	precache_sound("rush/laugh1.wav");
@@ -122,6 +183,7 @@ void(entity p, float now) GR_RecordKill =
 	if (!GR_Active() || p.classname != "player" || p.deadflag || p.health <= 0)
 		return;
 
+	GR_Stress(p, now, 2);
 	if (p.gr_kill5 > 0 && p.gr_kill5 >= now &&
 	    !p.gr_laugh_at && now >= p.gr_laugh_ready)
 	{
@@ -137,6 +199,11 @@ void(entity p, float now) GR_RecordKill =
 
 void() GR_EndStreak =
 {
+	if (self.gr_beat_at > time)
+		sound(self, GR_HEART, "misc/null.wav", 1, ATTN_NONE);
+	if (self.gr_breath_until > time)
+		sound(self, GR_BREATH, "misc/null.wav", 1, ATTN_NONE);
+	self.gr_pulse = self.gr_beat_at = self.gr_winded = self.gr_breath_until = 0;
 	self.gr_kill1 = self.gr_kill2 = self.gr_kill3 = 0;
 	self.gr_kill4 = self.gr_kill5 = 0;
 	self.gr_pending = self.gr_chain = self.gr_heat = self.gr_shade = 0;
@@ -335,4 +402,5 @@ void() GR_EffectsFrame =
 	GR_Fade();
 	GR_Speak();
 	GR_PlayerLaugh();
+	GR_Heartbeat(time);
 };

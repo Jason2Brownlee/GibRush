@@ -16,6 +16,12 @@ Land another multikill within three seconds and **Bloodlust** kicks in. Keep goi
 
 Kill six monsters in four seconds and you might hear someone laughing through the explosions. **That’s you.**
 
+Listen between shots. Your heart pounds faster as the kills pile up and you take hits. Clear the room and you'll hear yourself catch your breath.
+
+Every dozen walkers you kill can bring in two more of the last monster you dropped. Think twice about saving the shambler for last.
+
+Even a grunt can blow you to pieces. Your head goes flying, then a second burst of gibs erupts where you stood.
+
 **Blow yourself up?** Hell spits you right back out. You hear the crack of a telefrag, then your own scream as the screen flashes red and blood rains down. You’re back where you died, facing the same way.
 
 If your spot is blocked or unsafe, you can land a few steps back or at the level entrance. You return with 100 health, two seconds of protection and your unused keys. You lose armor and power-ups.
@@ -41,7 +47,9 @@ To try the new setting on this map, enter `restart` after confirmation. **Unlike
 
 The monster count appears on screen once when you enter a level. Use `impulse 200` to check the current total at any time.
 
-Pack size includes the original monster. Extras need room to spawn. Flyers, swimmers and bosses keep their usual numbers. Each map gets up to 192 extra monsters, and every one counts toward the kill total.
+Pack size includes the original monster. If a pack won't fit, the monsters spread out into nearby open space. Flyers, swimmers and bosses keep their usual numbers.
+
+Each map has room for up to 192 extra pack members, including ambushes. Reinforcements get a separate allowance of up to 24. They count toward the kill total and can't call in more reinforcements. A pack size of one turns both off.
 
 ## Multikills and Bloodlust
 
@@ -60,11 +68,11 @@ A streak counts rockets that gib at least three monsters each. Land them no more
 
 Every qualifying shot gets a banner. The announcer can call out a streak milestone instead of the individual hit.
 
-The laugh follows your kill rate. One rocket can take out six monsters, or you can pick them off one at a time. Every monster you kill in the last four seconds counts, even if it stays in one piece. Laughs are at least four seconds apart. Muting the announcer leaves your laughs and screams on.
+The laugh follows your kill rate. One rocket can take out six monsters, or you can pick them off one at a time. Every monster you kill in the last four seconds counts, even if it stays in one piece. Laughs are at least four seconds apart. Muting the announcer leaves all player sounds on.
 
 | Command | Effect |
 | --- | --- |
-| `impulse 200` | Check your best rocket and longest streak in the console |
+| `impulse 200` | Check monster counts, reinforcements and personal bests |
 | `impulse 207` | Mute or unmute the announcer |
 | `impulse 208` | Toggle the Bloodlust tint |
 

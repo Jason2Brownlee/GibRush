@@ -10,6 +10,137 @@ void(float ok, string why) GR_Expect =
 		error(why);
 };
 
+// Simulate a fight and a pause without waiting for real-time audio.
+void() GR_TestPulse =
+{
+	local float deadline;
+	GR_EndStreak();
+	self.gr_call_ready = 0;
+	GR_Stress(self, 10, 2);
+	GR_Heartbeat(10);
+	GR_Expect(!self.gr_beat_at, "isolated kill started heartbeat");
+	GR_Stress(self, 10, 2);
+	GR_Heartbeat(10);
+	deadline = self.gr_beat_at;
+	GR_Expect(deadline > 10.5 && deadline < 10.8, "initial pulse");
+	GR_Stress(self, 11, 20);
+	GR_Heartbeat(11);
+	GR_Expect(self.gr_pulse == GR_PULSE_MAX && self.gr_beat_at < 11.41, "heartbeat ramp");
+	GR_Heartbeat(14.9);
+	GR_Expect(self.gr_winded && !self.gr_breath_until, "early recovery");
+	self.gr_call_ready = 16;
+	GR_Heartbeat(15);
+	GR_Expect(!self.gr_breath_until, "breath interrupted a laugh");
+	GR_Heartbeat(16);
+	deadline = self.gr_breath_until;
+	GR_Expect(deadline > 19 && !self.gr_winded, "missing recovery");
+	GR_Heartbeat(17);
+	GR_Expect(self.gr_breath_until == deadline, "duplicate breath");
+	GR_Stress(self, 17, 2);
+	GR_Expect(!self.gr_breath_until, "breath survived new combat");
+	GR_Heartbeat(32);
+	GR_Expect(!self.gr_pulse && !self.gr_beat_at, "heartbeat never faded");
+	GR_EndStreak();
+	self.gr_call_ready = 0;
+};
+
+// Force the close bearings to fail inside an exit. A normal pack must
+// fan out beyond the exit without overlapping the trigger.
+void() GR_TestCrowd =
+{
+	local entity source, blocker, e;
+	local float count;
+	source = self;
+	blocker = spawn();
+	blocker.classname = "trigger_changelevel";
+	setsize(blocker, '-94 -94 -40', '94 94 48');
+	setorigin(blocker, source.origin);
+	GR_Expect(!GR_Fill(5, world, FALSE), "outer rings failed");
+	e = nextent(world);
+	while (e)
+	{
+		if (e != source && e.classname == "monster_army" && vlen(e.origin - source.origin) < 300)
+		{
+			GR_Expect(!GR_InTrigger(e, "trigger_changelevel"), "copy in exit");
+			GR_Expect(vlen(e.origin - source.origin) > 100, "missed outer placement");
+			count = count + 1;
+		}
+		e = nextent(e);
+	}
+	GR_Expect(count == 5, "wrong crowd size");
+	remove(blocker);
+};
+
+void() GR_TestReinforcements =
+{
+	local entity timer, blocker, e, backup, original;
+	local float before, count;
+	original = self;
+	self = spawn();
+	GR_CopyCombat(test_guard);
+	self.classname = "monster_army";
+	setmodel(self, "progs/soldier.mdl");
+	setsize(self, test_guard.mins, test_guard.maxs);
+	setorigin(self, '-2400 0 24');
+	self.flags = FL_MONSTER;
+	self.takedamage = DAMAGE_AIM;
+	self.health = self.gr_full_health;
+	self.movetype = MOVETYPE_STEP;
+	self.solid = SOLID_SLIDEBOX;
+	if (gr_map_pack > 1)
+	{
+		GR_TestCrowd();
+		GR_Expect(gr_wave_kills == gr_map_pack + 1, "player walker kills miscounted");
+	}
+	gr_wave_kills = GR_WAVE_KILLS - 1;
+	before = total_monsters;
+	T_Damage(self, world, test_player, 300);
+	timer = find(world, classname, "gr_reinforcement");
+	if (gr_map_pack == 1)
+	{
+		GR_Expect(!timer && !gr_waves, "packs off spawned a wave");
+		self = original;
+		return;
+	}
+	GR_Expect(timer && timer.nextthink > time && !gr_wave_kills, "missing wave");
+	GR_Expect(total_monsters == before && timer.gr_mesh == "progs/soldier.mdl", "wave snapshot");
+	// Block every candidate. Free the room for the single retry.
+	blocker = spawn();
+	blocker.classname = "trigger_hurt";
+	setsize(blocker, '-400 -400 -40', '400 400 40');
+	setorigin(blocker, timer.origin);
+	self = timer;
+	GR_WaveThink();
+	GR_Expect(timer.gr_retry && !gr_reinforced && total_monsters == before, "blocked wave counted");
+	remove(blocker);
+	GR_WaveThink();
+	self = original;
+	GR_Expect(!find(world, classname, "gr_reinforcement"), "wave timer leak");
+	GR_Expect(gr_reinforced == 2 && total_monsters == before + 2, "wave total");
+	e = nextent(world);
+	while (e)
+	{
+		if (e.gr_is_backup)
+		{
+			count = count + 1;
+			backup = e;
+			GR_Expect(e.health == test_guard.gr_seed_health && e.enemy == test_player, "bad reinforcement");
+			GR_Expect(e.th_die && !e.gr_seed_health && !e.target && !e.targetname, "scripted reinforcement");
+			GR_Expect(vlen(e.origin - test_player.origin) >= GR_WAVE_CLEARANCE, "unsafe wave");
+		}
+		e = nextent(e);
+	}
+	GR_Expect(count == 2, "missing reserves");
+	T_Damage(backup, world, test_player, 300);
+	GR_Expect(!gr_wave_kills, "recursive reinforcements");
+	gr_waves = GR_WAVE_LIMIT;
+	gr_wave_kills = GR_WAVE_KILLS - 1;
+	self = test_guard;
+	GR_WaveKill(test_player);
+	GR_Expect(!find(world, classname, "gr_reinforcement"), "wave limit failed");
+	self = original;
+};
+
 void() GR_TestFinish =
 {
 	GR_Expect(gr_live == GR_DEBRIS_LIMIT && gr_recycled > 0, "FIFO failed");
@@ -27,6 +158,7 @@ void() GR_TestFinish =
 	SetChangeParms();
 	GR_Expect(parm10 == 8 && parm11 == 4, "records lost at level exit");
 	GR_Expect(!(parm1 & (IT_KEY1 | IT_KEY2)), "keys leaked to next level");
+	GR_TestReinforcements();
 	dprint("GR TEST PASS\n");
 	localcmd("quit\n");
 };
@@ -112,7 +244,8 @@ void() GR_TestReturn =
 	GR_Expect(killed_monsters == test_kills, "map reset");
 	T_Damage(self, world, world, 200);
 	GR_Expect(self.health == 100, "no spawn grace");
-	GR_Expect(gr_live > 0, "lost debris on return");
+	GR_Expect(gr_live >= 7 * gr_map_pack + 10 || gr_live >= GR_BURST_LIMIT + 10, "second burst failed");
+	GR_Expect(!find(world, classname, "gr_aftershock"), "death timer leaked");
 	GR_Expect(!self.gr_report_pending, "respawn repeated the entry banner");
 	GR_Expect(gr_oldest.gr_expires == test_first_deadline, "respawn replaced old debris");
 	// Reject a hazard and an occupied fallback, then try the older footprint.
@@ -299,6 +432,8 @@ void() GR_TestRun =
 	T_Damage(self, rocket, self, 20);
 	GR_Expect(self.health == 80, "self damage multiplied");
 	GR_Expect(self.gr_best == size, "wrong record");
+	GR_Expect(self.gr_pulse > 2, "player damage missed the pulse");
+	GR_TestPulse();
 	// Six singles spanning exactly four seconds qualify even with no
 	// multikill chain. An older kill and monster infighting do not count.
 	GR_EndStreak();
@@ -378,8 +513,11 @@ void() GR_TestRun =
 	self.ammo_nails = 37;
 	setorigin(self, '-650 0 24');
 	self.v_angle_y = 123;
-	T_Damage(self, world, world, 200);
-	GR_Expect(self.deadflag && self.health <= 0, "player cannot die");
+	T_Damage(self, world, world, self.health);
+	GR_Expect(self.deadflag == DEAD_DEAD && self.health == 0, "exactly lethal damage");
+	GR_Expect(self.model == "progs/h_player.mdl" && self.velocity_z >= 500, "weak death");
+	GR_Expect(find(world, classname, "gr_aftershock") != world, "missing second burst");
+	GR_Expect(!self.gr_pulse && !self.gr_winded && !self.gr_beat_at, "pulse survived death");
 	self = timer;
 	self.think = GR_TestReturn;
 	self.nextthink = time + GR_RETURN_DELAY + 0.1;

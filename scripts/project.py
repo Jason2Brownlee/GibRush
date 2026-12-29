@@ -19,7 +19,7 @@ SOURCE = sorted((ROOT / "src").glob("*.qc")) + [ROOT / "src/progs.src"]
 SOUNDS = [ROOT / "sound/rush" / (name + ".wav") for name in (
     "multi", "ultra", "massacre", "bath", "annihilate", "rush",
     "lust", "rampage", "unstoppable",
-    "return1", "return2", "laugh1", "laugh2",
+    "return1", "return2", "laugh1", "laugh2", "beat", "breath",
 )]
 
 

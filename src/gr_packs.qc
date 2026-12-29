@@ -7,7 +7,9 @@
 void() FoundTarget;
 .entity gr_ticket;
 .float gr_seed_health, gr_packed, gr_source;
-float gr_placed;
+float gr_placed, intermission_running;
+.float gr_full_health, gr_is_backup, gr_needed, gr_retry;
+.string gr_kind, gr_mesh;
 entity gr_start, gr_player;
 
 // Standard NetQuake reliable stat update, also used by QuakeSpasm.
@@ -57,6 +59,16 @@ float(entity source, vector pos, entity start) GR_TryFloor =
 	if (trace_startsolid || trace_fraction < 1)
 		return FALSE;
 
+	// Check support halfway to distant candidates. Avoid placing a pack
+	// across a pit just because a ray at chest height could cross it.
+	if (vlen(pos - source.origin) > 96)
+	{
+		traceline((pos + source.origin) * 0.5, (pos + source.origin) * 0.5 - '0 0 48', TRUE, source);
+		if (trace_startsolid || trace_fraction == 1 || trace_ent != world ||
+		    trace_inwater || trace_plane_normal_z < 0.7)
+			return FALSE;
+	}
+
 	// Try from step height, then from just above the floor in low rooms.
 	setorigin(self, pos + '0 0 18');
 	if (!droptofloor())
@@ -72,20 +84,21 @@ float(entity source, vector pos, entity start) GR_TryFloor =
 	if (pointcontents(self.origin) != CONTENT_EMPTY ||
 	    pointcontents(self.origin + '0 0 -22') != CONTENT_EMPTY)
 		return FALSE;
-	if (GR_NearItem() || GR_InTrigger(self, "trigger_teleport") || GR_InTrigger(self, "trigger_hurt"))
+	if (GR_NearItem() || GR_InTrigger(self, "trigger_teleport") || GR_InTrigger(self, "trigger_hurt") ||
+	    GR_InTrigger(self, "trigger_changelevel"))
 		return FALSE;
 	return TRUE;
 };
 
-void(entity source) GR_WakeCopy =
+// Shared by live copies and invisible wave timers. No script links,
+// temporary damage state, patrol paths or ownership of an ambush.
+void(entity source) GR_CopyCombat =
 {
-	self.classname = source.classname;
 	self.angles = source.angles;
 	self.spawnflags = source.spawnflags & 3; // hearing / ambush only
 	self.skin = source.skin;
-	self.health = source.gr_seed_health;
-	self.takedamage = DAMAGE_AIM;
-	self.flags = FL_MONSTER | FL_ONGROUND;
+	self.gr_full_health = source.gr_full_health;
+	if (!self.gr_full_health) self.gr_full_health = source.gr_seed_health;
 	self.ideal_yaw = source.ideal_yaw;
 	self.yaw_speed = source.yaw_speed;
 	self.view_ofs = source.view_ofs;
@@ -97,8 +110,27 @@ void(entity source) GR_WakeCopy =
 	self.th_melee = source.th_melee;
 	self.th_pain = source.th_pain;
 	self.th_die = source.th_die;
-	// No target, targetname, killtarget, path or delayed startup to recurse.
-	setmodel(self, source.model);
+};
+
+void(entity source, float wave) GR_WakeCopy =
+{
+	GR_CopyCombat(source);
+	self.health = self.gr_full_health;
+	self.takedamage = DAMAGE_AIM;
+	self.flags = FL_MONSTER | FL_ONGROUND;
+	if (wave)
+	{
+		self.classname = source.gr_kind;
+		self.gr_is_backup = TRUE;
+		setmodel(self, source.gr_mesh);
+		gr_reinforced = gr_reinforced + 1;
+		particle(self.origin, '0 0 96', 73, 64);
+	}
+	else
+	{
+		self.classname = source.classname;
+		setmodel(self, source.model);
+	}
 	setsize(self, source.mins, source.maxs);
 	self.pausetime = 99999999;
 	self.th_stand();
@@ -114,13 +146,71 @@ void(entity source) GR_WakeCopy =
 	gr_extras = gr_extras + 1;
 };
 
+// Keep the close pattern for open rooms. In a crowd, rotate the search
+// and fan out over three wider rings. A wave starts on the wider rings.
+float(float left, entity avoid, float wave) GR_Fill =
+{
+	local entity source;
+	local float ring, attempt, yaw, radius, step, count, base;
+	local vector dir, pos;
+
+	source = self;
+	base = source.size_x * 1.5 + 4;
+	yaw = source.angles_y + 90;
+	ring = 0;
+	if (wave) ring = 2;
+	while (left > 0 && ring < 5)
+	{
+		count = 8;
+		step = 135;
+		radius = base;
+		if (ring == 1) radius = base * 1.65;
+		if (ring >= 2)
+		{
+			count = 12;
+			step = 150;
+			radius = base * 1.65 + (ring - 1) * 50;
+			if (radius > 288) radius = 288;
+			yaw = yaw + 8 + random() * 14;
+		}
+		for (attempt = 0; attempt < count && left > 0; attempt = attempt + 1)
+		{
+			if (!wave && gr_extras - gr_reinforced >= GR_EXTRA_LIMIT)
+				break;
+			if (self == source)
+			{
+				self = spawn();
+				self.solid = SOLID_SLIDEBOX;
+				self.movetype = MOVETYPE_STEP;
+				setsize(self, source.mins, source.maxs);
+			}
+			dir = '0 0 0';
+			dir_y = yaw;
+			makevectors(dir);
+			yaw = yaw + step;
+			pos = source.origin + v_forward * radius;
+			if (wave && vlen(pos - avoid.origin) < GR_WAVE_CLEARANCE)
+				continue;
+			if (GR_TryFloor(source, pos, avoid))
+			{
+				GR_WakeCopy(source, wave);
+				left = left - 1;
+				self = source;
+			}
+		}
+		ring = ring + 1;
+	}
+	if (self != source) remove(self);
+	self = source;
+	return left;
+};
+
 void(float triggered) GR_AddPack =
 {
-	local entity source, goal, avoid;
-	local float left, attempt, yaw, radius;
-	local vector dir;
+	local entity goal, avoid;
+	local float left;
 
-	if (gr_extras >= GR_EXTRA_LIMIT)
+	if (gr_extras - gr_reinforced >= GR_EXTRA_LIMIT)
 		return;
 	left = gr_map_pack - 1;
 	if (left < 1 || self.gr_packed || !self.gr_seed_health || self.health <= 0)
@@ -142,39 +232,7 @@ void(float triggered) GR_AddPack =
 	if (triggered)
 		avoid = gr_player;
 	self.gr_packed = TRUE;
-	source = self;
-	yaw = source.angles_y + 90;
-	radius = source.size_x * 1.5 + 4;
-
-	// Eight bearings per ring. A 135-degree step spreads the first few
-	// successes apart. Reuse one probe until it fits or we run out of room.
-	attempt = 0;
-	while (left > 0 && attempt < 16 && gr_extras < GR_EXTRA_LIMIT)
-	{
-		self = spawn();
-		self.solid = SOLID_SLIDEBOX;
-		self.movetype = MOVETYPE_STEP;
-		setsize(self, source.mins, source.maxs);
-		while (attempt < 16)
-		{
-			if (attempt == 8)
-				radius = radius * 1.65;
-			dir = '0 0 0';
-			dir_y = yaw;
-			makevectors(dir);
-			yaw = yaw + 135;
-			attempt = attempt + 1;
-			if (GR_TryFloor(source, source.origin + v_forward * radius, avoid))
-			{
-				GR_WakeCopy(source);
-				left = left - 1;
-				break;
-			}
-		}
-		if (!self.health)
-			remove(self);
-		self = source;
-	}
+	GR_Fill(left, avoid, FALSE);
 };
 
 // Walkers mark themselves during the settling frames. PutClientInServer
@@ -204,11 +262,18 @@ void(entity start) GR_PlacePacks =
 	{
 		if (self.gr_source && self.movetype == MOVETYPE_STEP)
 			GR_AddPack(FALSE);
-		if (gr_extras >= GR_EXTRA_LIMIT)
+		if (gr_extras - gr_reinforced >= GR_EXTRA_LIMIT)
 			break;
 		self = nextent(self);
 	}
 	self = client;
+};
+
+void() GR_SendTotal =
+{
+	WriteByte(MSG_ALL, GR_SVC_UPDATESTAT);
+	WriteByte(MSG_ALL, GR_STAT_TOTALMONSTERS);
+	WriteLong(MSG_ALL, total_monsters);
 };
 
 // A relay can fire during T_RadiusDamage or while a teleporter is moving
@@ -235,9 +300,7 @@ void() GR_AmbushThink =
 			{
 				gr_triggered = gr_triggered + (gr_extras - before);
 				// Sign-on already sent the total. Only count successful spawns.
-				WriteByte(MSG_ALL, GR_SVC_UPDATESTAT);
-				WriteByte(MSG_ALL, GR_STAT_TOTALMONSTERS);
-				WriteLong(MSG_ALL, total_monsters);
+				GR_SendTotal();
 			}
 		}
 	}
@@ -247,7 +310,7 @@ void() GR_AmbushThink =
 void(entity source) GR_QueueAmbush =
 {
 	local entity timer;
-	if (!gr_placed || gr_map_pack <= 1 || gr_extras >= GR_EXTRA_LIMIT)
+	if (!gr_placed || gr_map_pack <= 1 || gr_extras - gr_reinforced >= GR_EXTRA_LIMIT)
 		return;
 	// Clones never receive gr_seed_health. Repeat use and teleport events
 	// for the same original collapse into at most one placement pass.
@@ -259,6 +322,53 @@ void(entity source) GR_QueueAmbush =
 	timer.think = GR_AmbushThink;
 	timer.nextthink = time + 0.05;
 	source.gr_ticket = timer;
+};
+
+// Snapshot the walker BEFORE its death code replaces the model with a
+// head. Only a timer may probe the room, never the splash damage loop.
+void() GR_WaveThink =
+{
+	local float before;
+	if (!intermission_running && gr_player.health > 0 && !gr_player.deadflag)
+	{
+		before = gr_reinforced;
+		self.gr_needed = GR_Fill(self.gr_needed, gr_player, TRUE);
+		if (gr_reinforced > before) GR_SendTotal();
+	}
+	// One retry after actors have moved or the player has returned.
+	if (self.gr_needed && !intermission_running && !self.gr_retry)
+	{
+		self.gr_retry = TRUE;
+		self.nextthink = time + 1.4;
+		return;
+	}
+	remove(self);
+};
+
+void(entity attacker) GR_WaveKill =
+{
+	local entity victim;
+	if (gr_map_pack <= 1 || gr_waves >= GR_WAVE_LIMIT || !GR_Active() ||
+	    attacker != gr_player || attacker.health <= 0 || attacker.deadflag ||
+	    self.gr_is_backup || (!self.gr_seed_health && !self.gr_full_health))
+		return;
+	gr_wave_kills = gr_wave_kills + 1;
+	if (gr_wave_kills < GR_WAVE_KILLS) return;
+	gr_wave_kills = 0;
+	gr_waves = gr_waves + 1;
+	victim = self;
+	self = spawn();
+	self.classname = "gr_reinforcement";
+	GR_CopyCombat(victim);
+	self.gr_mesh = victim.model;
+	self.gr_kind = victim.classname;
+	self.enemy = attacker;
+	self.gr_needed = GR_WAVE_SIZE;
+	setsize(self, victim.mins, victim.maxs);
+	setorigin(self, victim.origin);
+	self.think = GR_WaveThink;
+	self.nextthink = time + 0.85;
+	self = victim;
 };
 
 // Gib Rush | Rebuild the player where the fatal hit landed, before the

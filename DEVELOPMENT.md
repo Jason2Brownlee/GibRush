@@ -1,5 +1,23 @@
 # Working on Gib Rush
 
+## 0.7.0 heartbeat, reinforcements and player gibs
+
+### Heartbeat and recovery
+
+In [gr_effects.qc](src/gr_effects.qc), `GR_Stress` adds two points per player kill. A surviving hit adds 1.5 points, or four for at least 25 damage after armor. Invulnerability and spawn protection prevent this increase. Pulse strength falls by one point per second and caps at 12. It starts sounding at four points. `GR_Heartbeat` varies both the volume and the spacing of a single double beat on channel 5. The target rate ranges from 75 to 150 BPM, rounded to the next server frame.
+
+At seven points the player needs to catch his breath. After four quiet seconds, a single sigh and recovery breath play on channel 6, once any laugh or announcement has finished. Further combat cuts the breath short. Death clears both effects. The heartbeat and recovery WAVs were made with OpenAI Sound, then trimmed and mixed for the game. Keep the beat under 0.4 seconds. The breath runs for 3.1 seconds.
+
+### Reinforcements
+
+Tune `GR_WAVE_KILLS`, `GR_WAVE_SIZE`, `GR_WAVE_LIMIT` and `GR_WAVE_CLEARANCE` in [gibrush.qc](src/gibrush.qc). The default is two walkers per 12 player kills of eligible walkers. The count survives death. Pack size one disables waves. Reinforcement kills count for awards and level completion but cannot earn a wave. At most 12 waves can be requested per map, even if every placement fails.
+
+`GR_WaveKill` copies the last victim's fighting data, model name, hull and location before the death routine turns it into a head. A timer waits 0.85 seconds, then `GR_WaveThink` tries the outer rings at least 192 units away from the player. Missing members get one more try 1.4 seconds later, with fresh bearings. The timer skips placement while the player is dead and cancels on intermission. Only a successful placement increases the kill total. No wave fires map targets or extends the original pack budget.
+
+### Player death
+
+In solo play, even an exactly lethal hit or the console `kill` command goes through `GibPlayer`. `GR_Shatter` throws the player head upward and sprays blood. After 0.09 seconds `GR_Aftershock` throws up to ten faster pieces at the death site. Both bursts share the normal debris limits. The second burst has a fresh chance to allocate pieces if the killing rocket filled the first frame. The head remains the client entity. The respawn position is recorded before either burst.
+
 ## 0.6.0 player voice
 
 The four new vocal effects are original nonverbal takes made with OpenAI Sound. [gr_effects.qc](src/gr_effects.qc) plays them on the player's normal `CHAN_VOICE` channel with normal attenuation. Pain and death sounds can interrupt a laugh. The announcer stays on channel 7. Muting it with `impulse 207` leaves both player reactions enabled.
@@ -30,7 +48,7 @@ The runtime mixes in `sound/rush/` use mono PCM at 44.1 kHz. Voice peaks were al
 
 `W_WeaponFrame` consumes selection and cycle impulses. `W_SetCurrentAmmo` reapplies `GR_Loadout` after pickups so the map can still run pickup triggers without giving the player a second gun. These changes only apply to solo play.
 
-The manifest in [scripts/project.py](scripts/project.py) installs [nine announcer clips and four player reactions](sound/rush/) created with OpenAI Sound alongside the compiled mod. Keep the sound directory with the project when testing or distributing it.
+The manifest in [scripts/project.py](scripts/project.py) installs [nine announcer clips and six player sounds](sound/rush/) created with OpenAI Sound alongside the compiled mod. Keep the sound directory with the project when testing or distributing it.
 
 ## 0.3.0 resurrection
 
@@ -75,7 +93,9 @@ Start with the constants at the top of [gibrush.qc](src/gibrush.qc). Search for 
 
 Quake filters map entities by difficulty. Each surviving walker marks itself after its stock floor check. On the first call to `PutClientInServer`, the map items have settled and the engine has yet to send the kill total. This is the window for adding monsters. Solo items schedule their drop at 0.15 seconds, safely inside the second 0.1-second settling frame. Scheduling at exactly 0.2 can round past that frame and leave a key vulnerable to an early clone. The saved `gr_placed` flag prevents a second pass on death.
 
-The placement code tries 16 positions on two rings sized to the monster. It traces from the original and drops a probe with the same bounding box. It checks ground support, step height, floor contents, items, player start clearance, teleporters and hurt triggers. A failed probe is reused, then removed. The map has a shared budget of 192 extras. Initial packs allocate in entity order. Later ambushes draw from the remainder. Kills never replenish this budget.
+`GR_Fill` tries 16 close positions on two rings sized to the monster. When those fill up, it tries up to 36 more positions on three rotated rings, out to 288 units. For distant spots it checks for floor midway across the gap. A clear line and midpoint are heuristics. They cannot guarantee a walkable path on every map.
+
+The probe uses the same hull as the original. Checks cover ground support, step height, floor contents, items, the player start, teleporters, exits and hurt triggers. A failed probe is reused, then removed. Initial packs and triggered ambushes share a budget of 192 extras, with up to 24 more reserved for reinforcements.
 
 A successful probe receives the original's precached model, attack functions, movement functions, health and ambush bits. It starts standing. Only the original can walk its patrol or fire a map target. Initial placement skips named monsters, those with non-patrol targets or kill targets, and those waiting on a teleport pad. Calling a monster constructor here would attempt to precache during play.
 
@@ -102,12 +122,12 @@ The optional `make compiler` target builds the pinned [FTEQCC source](https://de
 
 `make test` needs QuakeSpasm and the full game data. It makes a temporary game directory, links your id1 folder, generates a flat collision-only map and compiles [scenarios.qc](tests/scenarios.qc) into a separate test binary. It starts a dedicated process with listening disabled by the test configuration. Two inactive player slots let physics advance. The script drives the first slot with solo rules, checks the default of six and explicit packs of 1, 4 and 6 and exits. Test code never enters a release.
 
-The scenarios cover hull overlap, a nearby key, a named guard, a simulated holding pad and teleport touch, duplicate triggers, updated population totals, direct and splash kills, an exactly lethal ogre hit, ordinary self-damage, held-fire respawn, retained keys, weapon lock, award tiers, mute, cooldown, respawn audio, laugh timing and cancellation, transition key removal and debris recycling and expiry. The expiry check advances the cleanup time directly. The tests simulate key ownership and rocket impact. They do not exercise input, rendering, campaign puzzles or a real network connection.
+The scenarios cover hull overlap, a nearby key, a named guard, a simulated holding pad and teleport touch, duplicate triggers, updated population totals, direct and splash kills, an exactly lethal ogre hit, ordinary self-damage, held-fire respawn, retained keys, weapon lock, award tiers, mute, cooldown, respawn audio, laugh timing and cancellation, heartbeat ramp and fade, breath interruption, exactly lethal player gibs, outer ring placement, blocked waves and retries, nonrecursive reinforcements, transition key removal and debris recycling and expiry. The expiry check advances the cleanup time directly. The tests simulate key ownership and rocket impact. They do not exercise input, rendering, campaign puzzles or a real network connection.
 
 For a manual pass on a new build, try the following.
 
 1. Run `make run MAP=e1m1 SKILL=1 PACK=6`. Fire through the first group. Check the center and console counts and the ammo display and try switching with number keys and the mouse wheel. Confirm the launcher stays equipped. Try three- and four-gib hits with the announcer on and off. Check the streak, tint fade and record on the next level.
-2. Pick up a key, open a route and die while holding fire. Verify that the monster count stays off the screen when you return. Check your location, facing, scream, blood shower, surviving key, kill total and brief protection. Try two deaths to compare the screams. Mute the announcer and kill six monsters in four seconds to hear the laugh. Try single kills, pairs and one large blast. Keep killing after the cooldown to hear the other take. Try a lava death to check the fallback. Try `kill` too.
+2. Pick up a key, open a route and die while holding fire. Verify that the monster count stays off the screen when you return. Check your location, facing, scream, blood shower, surviving key, kill total and brief protection. Try two deaths to compare the screams. Mute the announcer and kill six monsters in four seconds to hear the laugh. Try single kills, pairs and one large blast. Keep killing after the cooldown to hear the other take. Try a lava death to check the fallback. Try `kill` too. Check for the second burst of gibs. Listen for a slowing heartbeat and a single recovery breath after a big fight. Use `impulse 200` to check the reinforcement count.
 3. Use `impulse 200` during a crowd fight and a few seconds later. Check that the first gibs survive a death and that the recycled count rises as the queue fills. Check a quiet area again after three minutes of game time. Look for blocked doors, stuck packs, missing items and actual packet overflow messages.
 4. Save and reload mid-fight. Finish a level and check the next map. Try E1M7 and the final map for scripted boss progression.
 

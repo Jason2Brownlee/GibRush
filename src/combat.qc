@@ -76,6 +76,7 @@ void(entity targ, entity attacker) Killed =
 	if (self.flags & FL_MONSTER)
 	{
 		killed_monsters = killed_monsters + 1;
+		GR_WaveKill(attacker);
 		GR_RecordKill(attacker, time); // one monster, regardless of gib count
 		WriteByte (MSG_ALL, SVC_KILLEDMONSTER);
 	}
@@ -191,6 +192,13 @@ void(entity targ, entity inflictor, entity attacker, float damage) T_Damage=
 		}
 		Killed (targ, attacker);
 		return;
+	}
+
+// GR: only damage that reached the living player drives the pulse.
+	if (GR_Active() && targ.classname == "player" && take > 0)
+	{
+		if (take >= 25) GR_Stress(targ, time, 4);
+		else GR_Stress(targ, time, 1.5);
 	}
 
 // react to the damage

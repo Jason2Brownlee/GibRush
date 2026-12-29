@@ -512,6 +512,7 @@ void(string gibname, float dm) ThrowHead =
 void() GibPlayer =
 {
 	ThrowHead ("progs/h_player.mdl", self.health);
+	if (GR_Active()) GR_Shatter();
 	ThrowGib ("progs/gib1.mdl", self.health);
 	ThrowGib ("progs/gib2.mdl", self.health);
 	ThrowGib ("progs/gib3.mdl", self.health);
@@ -564,7 +565,7 @@ void() PlayerDie =
 	if (self.velocity_z < 10)
 		self.velocity_z = self.velocity_z + random()*300;
 
-	if (self.health < -40)
+	if (GR_Active() || self.health < -40)
 	{
 		GibPlayer ();
 		return;

@@ -17,7 +17,7 @@ float	modelindex_eyes, modelindex_player;
 =============================================================================
 */
 
-float	intermission_running;
+// intermission_running is declared in gr_packs.qc for delayed spawns.
 float	intermission_exittime;
 
 /*QUAKED info_intermission (1 0.5 0.5) (-16 -16 -16) (16 16 16)
@@ -391,12 +391,20 @@ ClientKill
 Player entered the suicide command
 ============
 */
+void() PlayerDie;
 void() ClientKill =
 {
 	bprint (self.netname);
 	bprint (" suicides\n");
-	if (GR_Active() && !self.deadflag)
-		GR_MarkDeath();
+	if (GR_Active())
+	{
+		if (self.deadflag) return;
+		self.frags = self.frags - 2;
+		self.health = -99;
+		damage_attacker = self;
+		PlayerDie();
+		return;
+	}
 	set_suicide_frame ();
 	self.modelindex = modelindex_player;
 	self.frags = self.frags - 2;	// extra penalty
@@ -484,7 +492,6 @@ called each time a player is spawned
 ============
 */
 void() DecodeLevelParms;
-void() PlayerDie;
 
 
 void() PutClientInServer =
