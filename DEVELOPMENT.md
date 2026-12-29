@@ -1,24 +1,34 @@
 # Working on Gib Rush
 
+## 0.6.0 player voice
+
+The four new vocal effects are original nonverbal takes made with OpenAI Sound. [gr_effects.qc](src/gr_effects.qc) plays them on the player's normal `CHAN_VOICE` channel with normal attenuation. Pain and death sounds can interrupt a laugh. The announcer stays on channel 7. Muting it with `impulse 207` leaves both player reactions enabled.
+
+`GR_Rebirth` alternates `return1.wav` and `return2.wav` on successive deaths. A quiet double is mixed into each scream. The second blood spray still comes 0.27 seconds after the first. On a fast respawn, the mod clears an unfinished announcement with Quake's silent sample.
+
+`GR_GradeBlast` schedules a laugh for the third qualifying rocket (`GR_LAUGH_CHAIN`). The player gets priority over a pending call. `GR_PlayerLaugh` waits for any current line or scream to finish, then alternates `laugh1.wav` and `laugh2.wav`. Death or an expired streak cancels a queued laugh. `GR_LAUGH_GAP` sets an eight-second minimum between laughs. The normal callout can still play when the laugh is on cooldown.
+
+The player and announcer share the `gr_call_ready` deadline. When replacing a WAV, check the deadlines against its duration and keep the filename in the packaging manifest.
+
 ## 0.5.0 multikills, records and Bloodlust
 
-[gr_effects.qc](src/gr_effects.qc) scores one rocket at a time before applying voice settings. Three or more gibbed monsters earn a center print. `GR_Title` and `GR_Award` select the text and voice. The second, third and fourth qualifying shots within `GR_CHAIN_WINDOW` seconds of the previous one earn Bloodlust, Rampage and Unstoppable. New single-shot records get voice priority. `GR_Speak` lets the explosion play for 0.23 seconds, spaces lines at least 1.85 seconds apart and drops pending lines older than 1.3 seconds. Only the newest pending hit is kept.
+[gr_effects.qc](src/gr_effects.qc) scores one rocket at a time before applying voice settings. Three or more gibbed monsters earn a center print. `GR_Title` and `GR_Award` select the text and voice. The second, third and fourth qualifying shots within `GR_CHAIN_WINDOW` seconds of the previous one earn Bloodlust, Rampage and Unstoppable. Among announcer calls, new single-shot records get priority. `GR_Speak` lets the explosion play for 0.23 seconds, spaces lines at least 1.85 seconds apart and drops pending lines older than 1.3 seconds. Only the newest pending hit is kept.
 
 The player holds the best rocket and longest streak. `SetChangeParms` passes them through spare slots 10 and 11. `PutClientInServer` restores both before gear resets on map changes, and keeps the current fields on resurrection. A fresh game starts a new run. There is no separate record file.
 
 `GR_HeatAt` gives each qualifying blast six blend units per gib, capped at 80 of 255. The tint holds for 0.8 seconds then fades at 12 units per second. `GR_Fade` updates QuakeSpasm's local `v_cshift` at about 10 Hz or less, only when the shade changes. Liquids take precedence. Death, level entry, intermission and disconnect clear the blend. The tint respects engine colour settings. To manually clear it, use `v_cshift 130 80 50 0`.
 
-The runtime mixes in `sound/rush/` use mono PCM at 44.1 kHz. Voice peaks were already near full scale, so the new mixes use compression. `W_FireRocket` lowers the launch sample to 62% for 1.35 seconds during a call. The master volume stays unchanged. Test the balance with held fire. Impulse 207 toggles the announcer and impulse 208 toggles the tint.
+The runtime mixes in `sound/rush/` use mono PCM at 44.1 kHz. Voice peaks were already near full scale, so the new mixes use compression. `W_FireRocket` lowers the launch sample to 62% for 1.35 seconds during a call and for the duration of a player reaction. The master volume stays unchanged. Test the balance with held fire. Impulse 207 toggles the announcer and impulse 208 toggles the tint.
 
 ## 0.4.0 rockets, resurrection and announcer
 
-[gr_effects.qc](src/gr_effects.qc) holds the resurrection sequence and voice cues. `GR_Rebirth` plays Quake's telefrag sample and the first scream, emits a teleport splash, nudges the view and sets a cosmetic damage flash. `GR_EffectsFrame` adds the quieter screams after 0.11 and another 0.16 seconds, using channels 5 and 6, then repeats the blood rain. The player keeps aiming and takes no actual damage from these effects.
+[gr_effects.qc](src/gr_effects.qc) holds the resurrection sequence and voice cues. `GR_Rebirth` plays Quake's telefrag sample and a player scream, emits a teleport splash, nudges the view and sets a cosmetic damage flash. `GR_EffectsFrame` repeats the blood rain. The player keeps aiming and takes no actual damage from these effects.
 
 `T_Damage` tags a monster's lethal player rocket. `ThrowHead` credits that rocket once before the debris cap applies. `T_MissileTouch` grades the blast after direct and splash damage. Only gib deaths count. The announcer uses channel 7, waits 0.23 seconds for the explosion and skips calls during death and the resurrection sequence. Adjust tiers in `GR_Award` and spacing in `GR_CALL_GAP`. Impulse 207 toggles the player's map-local mute flag and cancels any pending line.
 
 `W_WeaponFrame` consumes selection and cycle impulses. `W_SetCurrentAmmo` reapplies `GR_Loadout` after pickups so the map can still run pickup triggers without giving the player a second gun. These changes only apply to solo play.
 
-The manifest in [scripts/project.py](scripts/project.py) installs the nine original [Gib Rush voice clips](sound/rush/) created with OpenAI Sound alongside the compiled mod. Keep the sound directory with the project when testing or distributing it.
+The manifest in [scripts/project.py](scripts/project.py) installs [nine announcer clips and four player reactions](sound/rush/) created with OpenAI Sound alongside the compiled mod. Keep the sound directory with the project when testing or distributing it.
 
 ## 0.3.0 resurrection
 
@@ -90,12 +100,12 @@ The optional `make compiler` target builds the pinned [FTEQCC source](https://de
 
 `make test` needs QuakeSpasm and the full game data. It makes a temporary game directory, links your id1 folder, generates a flat collision-only map and compiles [scenarios.qc](tests/scenarios.qc) into a separate test binary. It starts a dedicated process with listening disabled by the test configuration. Two inactive player slots let physics advance. The script drives the first slot with solo rules, checks packs of 1, 4 and 6 and exits. Test code never enters a release.
 
-The scenarios cover hull overlap, a nearby key, a named guard, a simulated holding pad and teleport touch, duplicate triggers, updated population totals, direct and splash kills, an exactly lethal ogre hit, ordinary self-damage, held-fire respawn, retained keys, weapon lock, award tiers, mute, cooldown, scream sequencing, transition key removal and debris recycling and expiry. The expiry check advances the cleanup time directly. The tests simulate key ownership and rocket impact. They do not exercise input, rendering, campaign puzzles or a real network connection.
+The scenarios cover hull overlap, a nearby key, a named guard, a simulated holding pad and teleport touch, duplicate triggers, updated population totals, direct and splash kills, an exactly lethal ogre hit, ordinary self-damage, held-fire respawn, retained keys, weapon lock, award tiers, mute, cooldown, respawn audio, laugh timing and cancellation, transition key removal and debris recycling and expiry. The expiry check advances the cleanup time directly. The tests simulate key ownership and rocket impact. They do not exercise input, rendering, campaign puzzles or a real network connection.
 
 For a manual pass on a new build, try the following.
 
 1. Run `make run MAP=e1m1 SKILL=1 PACK=4`. Fire through the first group. Check the center and console counts and the ammo display and try switching with number keys and the mouse wheel. Confirm the launcher stays equipped. Try three- and four-gib hits with the announcer on and off. Check the streak, tint fade and record on the next level.
-2. Pick up a key, open a route and die while holding fire. Verify that the monster count stays off the screen when you return. Check your location, facing, scream, blood shower, surviving key, kill total and brief protection. Try a lava death to check the fallback. Try `kill` too.
+2. Pick up a key, open a route and die while holding fire. Verify that the monster count stays off the screen when you return. Check your location, facing, scream, blood shower, surviving key, kill total and brief protection. Try two deaths to compare the screams. Mute the announcer and chain three multikills to hear the laugh. Try a lava death to check the fallback. Try `kill` too.
 3. Use `impulse 200` during a crowd fight and a few seconds later. Check that the first gibs survive a death and that the recycled count rises as the queue fills. Check a quiet area again after three minutes of game time. Look for blocked doors, stuck packs, missing items and actual packet overflow messages.
 4. Save and reload mid-fight. Finish a level and check the next map. Try E1M7 and the final map for scripted boss progression.
 

@@ -14,7 +14,9 @@ Gib three monsters with one rocket for a **Multi Kill**. Get four for an **Ultra
 
 Land another multikill within three seconds and **Bloodlust** kicks in. Keep going for Rampage and Unstoppable. The faster you tear through a crowd, the deeper the screen turns red. Stop firing and the red slowly drains away.
 
-**Blow yourself up?** Hell spits you right back out. A telefrag crack, a flash of red, three overlapping screams and two showers of blood. Then you're back where you died, facing the same way.
+By the third multikill, you might hear someone laughing through the explosions. **That’s you.**
+
+**Blow yourself up?** Hell spits you right back out. You hear the crack of a telefrag, then your own scream as the screen flashes red and blood rains down. You’re back where you died, facing the same way.
 
 If your spot is blocked or unsafe, you can land a few steps back or at the level entrance. You return with 100 health, two seconds of protection and your unused keys. You lose armor and power-ups.
 
@@ -56,7 +58,9 @@ The center print shows each award, the number of monsters gibbed and any **NEW B
 
 A streak counts rockets that gib at least three monsters each. Land them no more than three seconds apart. Smaller hits leave the timer alone. Death ends the streak. The red tint starts on the first multikill and has no effect on health, damage or aim.
 
-Every qualifying shot gets a banner. The announcer gives each line time to finish and can call out a streak milestone instead of the individual hit.
+Every qualifying shot gets a banner. The announcer can call out a streak milestone instead of the individual hit.
+
+At Rampage, your third multikill in a streak, your character can break into a manic laugh. You can hear it once per streak, at least eight seconds apart. Muting the announcer leaves your laughs and screams on.
 
 | Command | Effect |
 | --- | --- |

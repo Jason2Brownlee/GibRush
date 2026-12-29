@@ -1,12 +1,13 @@
 // Gib Rush | Solo resurrection, rocket awards and Bloodlust.
-float GR_ECHO_A = 5;
-float GR_ECHO_B = 6;
+float GR_LAUGH_GAP = 8; // seconds from the last actual laugh
+float GR_LAUGH_CHAIN = 3; // Rampage
 float GR_ANNOUNCER = 7;
 float GR_CALL_GAP = 1.85; // longest call is 1.80 seconds
 float GR_CHAIN_WINDOW = 3;
 float GR_MAX_TINT = 80;   // Quake uses a 0..255 blend
 float GR_FADE = 12;       // tint units per second
-.float gr_echo, gr_echo_at;
+.float gr_rain_at, gr_laugh_at, gr_laugh_ready;
+.float gr_alt_laugh, gr_alt_scream;
 .float gr_muted, gr_call_at, gr_call_ready, gr_pending;
 .float gr_pending_chain, gr_voice_until, gr_duck_until;
 .float gr_chain, gr_chain_until;
@@ -16,6 +17,11 @@ float GR_FADE = 12;       // tint units per second
 
 void() GR_PrecacheVoice =
 {
+	precache_sound("rush/return1.wav");
+	precache_sound("rush/return2.wav");
+	precache_sound("rush/laugh1.wav");
+	precache_sound("rush/laugh2.wav");
+	precache_sound("misc/null.wav");
 	precache_sound("rush/multi.wav");
 	precache_sound("rush/ultra.wav");
 	precache_sound("rush/massacre.wav");
@@ -108,7 +114,7 @@ void() GR_Fade =
 void() GR_EndStreak =
 {
 	self.gr_pending = self.gr_chain = self.gr_heat = self.gr_shade = 0;
-	self.gr_echo = self.gr_duck_until = 0;
+	self.gr_rain_at = self.gr_laugh_at = self.gr_duck_until = 0;
 	GR_Tint(0);
 };
 
@@ -183,9 +189,18 @@ void(entity rocket) GR_GradeBlast =
 		p.gr_tint_at = 0;
 	}
 
+	// Give the player one reaction at Rampage. Let the current line finish
+	// and leave the banner visible. Announcer mute only affects channel 7.
+	if (p.gr_chain == GR_LAUGH_CHAIN && time >= p.gr_laugh_ready)
+	{
+		p.gr_pending = 0;
+		p.gr_laugh_at = time + 0.20;
+		return;
+	}
+
 	// Keep just the latest eligible hit while another phrase is playing.
 	// Never play a stale award after the fight. Records get their own title.
-	if (p.gr_muted || p.gr_echo)
+	if (p.gr_muted || p.gr_laugh_at)
 		return;
 	p.gr_pending = n;
 	p.gr_pending_chain = p.gr_chain;
@@ -194,11 +209,41 @@ void(entity rocket) GR_GradeBlast =
 	p.gr_voice_until = time + 1.30;
 };
 
+// Both reactions use the player's normal voice channel. A pain grunt or
+// death sound can interrupt a laugh. The announcer waits for a clear gap.
+void() GR_PlayerLaugh =
+{
+	if (!self.gr_laugh_at)
+		return;
+	if (self.deadflag || self.health <= 0 || time > self.gr_chain_until)
+	{
+		self.gr_laugh_at = 0;
+		return;
+	}
+	if (time < self.gr_laugh_at || time < self.gr_call_ready)
+		return;
+
+	self.gr_pending = self.gr_laugh_at = 0;
+	if (self.gr_alt_laugh)
+	{
+		sound(self, CHAN_VOICE, "rush/laugh2.wav", 0.92, ATTN_NORM);
+		self.gr_call_ready = time + 2.85;
+	}
+	else
+	{
+		sound(self, CHAN_VOICE, "rush/laugh1.wav", 0.92, ATTN_NORM);
+		self.gr_call_ready = time + 1.90;
+	}
+	self.gr_alt_laugh = !self.gr_alt_laugh;
+	self.gr_laugh_ready = time + GR_LAUGH_GAP;
+	self.gr_duck_until = self.gr_call_ready;
+};
+
 void() GR_Speak =
 {
 	if (!self.gr_pending)
 		return;
-	if (self.gr_muted || self.gr_echo || time > self.gr_voice_until)
+	if (self.gr_muted || self.gr_laugh_at || time > self.gr_voice_until)
 	{
 		self.gr_pending = 0;
 		return;
@@ -230,36 +275,41 @@ void() GR_Rebirth =
 	WriteCoord(MSG_BROADCAST, self.origin_x);
 	WriteCoord(MSG_BROADCAST, self.origin_y);
 	WriteCoord(MSG_BROADCAST, self.origin_z);
-	sound(self, CHAN_BODY, "player/teledth1.wav", 0.48, ATTN_NORM);
-	sound(self, CHAN_VOICE, "player/lburn1.wav", 0.65, ATTN_NORM);
+	// A fast return (including the kill command) can interrupt a call.
+	if (time < self.gr_call_ready)
+		sound(self, GR_ANNOUNCER, "misc/null.wav", 1, ATTN_NONE);
+	sound(self, CHAN_BODY, "player/teledth1.wav", 0.32, ATTN_NORM);
+	if (self.gr_alt_scream)
+	{
+		sound(self, CHAN_VOICE, "rush/return2.wav", 0.96, ATTN_NORM);
+		self.gr_call_ready = time + 1.90;
+	}
+	else
+	{
+		sound(self, CHAN_VOICE, "rush/return1.wav", 0.96, ATTN_NORM);
+		self.gr_call_ready = time + 2.30;
+	}
+	self.gr_alt_scream = !self.gr_alt_scream;
+	self.gr_duck_until = self.gr_call_ready;
+	self.gr_laugh_at = 0;
 	// The client shows a short red pain tint. Health, armor and aim stay intact.
 	self.dmg_inflictor = self;
 	self.dmg_take = 10;
 	self.punchangle_x = -6;
 	GR_BloodRain();
-	self.gr_echo = 1;
-	self.gr_echo_at = time + 0.11;
+	self.gr_rain_at = time + 0.27;
 };
 
 // PlayerPostThink runs after movement. No additional edicts, forced input
 // or changes to the normal weapon, death and respawn timers.
 void() GR_EffectsFrame =
 {
-	if (self.gr_echo && time >= self.gr_echo_at)
+	if (self.gr_rain_at && time >= self.gr_rain_at)
 	{
-		if (self.gr_echo == 1)
-		{
-			sound(self, GR_ECHO_A, "player/lburn2.wav", 0.42, ATTN_NORM);
-			self.gr_echo = 2;
-			self.gr_echo_at = time + 0.16;
-		}
-		else
-		{
-			sound(self, GR_ECHO_B, "player/lburn1.wav", 0.28, ATTN_NORM);
-			GR_BloodRain();
-			self.gr_echo = 0;
-		}
+		GR_BloodRain();
+		self.gr_rain_at = 0;
 	}
 	GR_Fade();
+	GR_PlayerLaugh();
 	GR_Speak();
 };
