@@ -6,7 +6,8 @@ float GR_DEFAULT_PACK = 6;
 float GR_MAX_PACK = 6;
 float GR_EXTRA_LIMIT = 192;     // entry and scripted packs
 float GR_WAVE_KILLS = 12;       // solo walker kills per reinforcement wave
-float GR_WAVE_SIZE = 2;
+float GR_WAVE_SIZE = 4;
+float GR_WAVE_GAP = 1.8;        // seconds between individual arrivals
 float GR_WAVE_LIMIT = 12;       // waves per map, including failed placements
 float GR_WAVE_CLEARANCE = 192;
 float gr_reinforced, gr_waves, gr_wave_kills;

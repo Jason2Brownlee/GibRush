@@ -1,18 +1,22 @@
 # Working on Gib Rush
 
-## 0.7.0 heartbeat, reinforcements and player gibs
+## 0.8.0 heartbeat, reinforcements and player gibs
 
 ### Heartbeat and recovery
 
 In [gr_effects.qc](src/gr_effects.qc), `GR_Stress` adds two points per player kill. A surviving hit adds 1.5 points, or four for at least 25 damage after armor. Invulnerability and spawn protection prevent this increase. Pulse strength falls by one point per second and caps at 12. It starts sounding at four points. `GR_Heartbeat` varies both the volume and the spacing of a single double beat on channel 5. The target rate ranges from 75 to 150 BPM, rounded to the next server frame.
 
-At seven points the player needs to catch his breath. After four quiet seconds, a single sigh and recovery breath play on channel 6, once any laugh or announcement has finished. Further combat cuts the breath short. Death clears both effects. The heartbeat and recovery WAVs were made with OpenAI Sound, then trimmed and mixed for the game. Keep the beat under 0.4 seconds. The breath runs for 3.1 seconds.
+At seven points the player needs to catch his breath. After four quiet seconds, the original recovery breaths and a softer sigh of relief play on channel 6, once any laugh or announcement has finished. Further combat cuts the breath short. Death clears both effects. The heartbeat and recovery WAVs were made with OpenAI Sound, then trimmed and mixed for the game. Keep the beat under 0.4 seconds. The recovery clip runs for 3.28 seconds.
+
+The old beat peaked near 54 Hz. The new mix adds higher thumps and short filtered noise bursts to carry the beat on small speakers. `GR_BeatVolume` keeps the pulse at 80–100% until the final two seconds of decay. While it is at that level, `W_FireRocket` reduces the launch sound to 55%. The explosion, master volume and other game sounds are unchanged.
 
 ### Reinforcements
 
-Tune `GR_WAVE_KILLS`, `GR_WAVE_SIZE`, `GR_WAVE_LIMIT` and `GR_WAVE_CLEARANCE` in [gibrush.qc](src/gibrush.qc). The default is two walkers per 12 player kills of eligible walkers. The count survives death. Pack size one disables waves. Reinforcement kills count for awards and level completion but cannot earn a wave. At most 12 waves can be requested per map, even if every placement fails.
+Tune `GR_WAVE_KILLS`, `GR_WAVE_SIZE`, `GR_WAVE_LIMIT` and `GR_WAVE_CLEARANCE` in [gibrush.qc](src/gibrush.qc). The default is four walkers per 12 player kills of eligible walkers. The count survives death. Pack size one disables waves. Reinforcement kills count for awards and level completion but cannot earn a wave. At most 12 waves can be requested per map, even if every placement fails.
 
-`GR_WaveKill` copies the last victim's fighting data, model name, hull and location before the death routine turns it into a head. A timer waits 0.85 seconds, then `GR_WaveThink` tries the outer rings at least 192 units away from the player. Missing members get one more try 1.4 seconds later, with fresh bearings. The timer skips placement while the player is dead and cancels on intermission. Only a successful placement increases the kill total. No wave fires map targets or extends the original pack budget.
+`GR_WaveKill` copies the last victim's fighting data, model name, hull and location before the death routine turns it into a head. A timer waits 0.85 seconds, then `GR_WaveThink` tries the outer rings at least 192 units away from the player. One walker arrives at a time. The next attempt follows after `GR_WAVE_GAP` (1.8 seconds). A blocked arrival gets one retry 1.4 seconds later with fresh bearings, then the wave moves on. Each wave lasts about six seconds on open ground. Multiple waves can overlap. The timer skips placement while the player is dead and cancels on intermission. Only a successful placement increases the kill total. No wave fires map targets or extends the original pack budget.
+
+After the hull settles, `GR_ClearArrival` checks clearance along the next quarter-second of player motion. `GR_WakeCopy` calls the stock `spawn_tfog` for the splash and sound at the successful landing point. It never calls `spawn_tdeath` or moves the player. Only the monster itself can attack. Map teleporters retain their usual behavior.
 
 ### Player death
 
@@ -95,7 +99,7 @@ Quake filters map entities by difficulty. Each surviving walker marks itself aft
 
 `GR_Fill` tries 16 close positions on two rings sized to the monster. When those fill up, it tries up to 36 more positions on three rotated rings, out to 288 units. For distant spots it checks for floor midway across the gap. A clear line and midpoint are heuristics. They cannot guarantee a walkable path on every map.
 
-The probe uses the same hull as the original. Checks cover ground support, step height, floor contents, items, the player start, teleporters, exits and hurt triggers. A failed probe is reused, then removed. Initial packs and triggered ambushes share a budget of 192 extras, with up to 24 more reserved for reinforcements.
+The probe uses the same hull as the original. Checks cover ground support, step height, floor contents, items, the player start, teleporters, exits and hurt triggers. A failed probe is reused, then removed. Initial packs and triggered ambushes share a budget of 192 extras, with up to 48 more reserved for reinforcements.
 
 A successful probe receives the original's precached model, attack functions, movement functions, health and ambush bits. It starts standing. Only the original can walk its patrol or fire a map target. Initial placement skips named monsters, those with non-patrol targets or kill targets, and those waiting on a teleport pad. Calling a monster constructor here would attempt to precache during play.
 
@@ -122,7 +126,7 @@ The optional `make compiler` target builds the pinned [FTEQCC source](https://de
 
 `make test` needs QuakeSpasm and the full game data. It makes a temporary game directory, links your id1 folder, generates a flat collision-only map and compiles [scenarios.qc](tests/scenarios.qc) into a separate test binary. It starts a dedicated process with listening disabled by the test configuration. Two inactive player slots let physics advance. The script drives the first slot with solo rules, checks the default of six and explicit packs of 1, 4 and 6 and exits. Test code never enters a release.
 
-The scenarios cover hull overlap, a nearby key, a named guard, a simulated holding pad and teleport touch, duplicate triggers, updated population totals, direct and splash kills, an exactly lethal ogre hit, ordinary self-damage, held-fire respawn, retained keys, weapon lock, award tiers, mute, cooldown, respawn audio, laugh timing and cancellation, heartbeat ramp and fade, breath interruption, exactly lethal player gibs, outer ring placement, blocked waves and retries, nonrecursive reinforcements, transition key removal and debris recycling and expiry. The expiry check advances the cleanup time directly. The tests simulate key ownership and rocket impact. They do not exercise input, rendering, campaign puzzles or a real network connection.
+The scenarios cover hull overlap, a nearby key, a named guard, a simulated holding pad and teleport touch, duplicate triggers, updated population totals, direct and splash kills, an exactly lethal ogre hit, ordinary self-damage, held-fire respawn, retained keys, weapon lock, award tiers, mute, cooldown, respawn audio, laugh timing and cancellation, heartbeat ramp and fade, breath interruption, exactly lethal player gibs, outer ring placement, blocked waves and retries, staggered fog effects and running clearance, nonrecursive reinforcements, transition key removal and debris recycling and expiry. The expiry check advances the cleanup time directly. The tests simulate key ownership and rocket impact. They do not exercise input, rendering, campaign puzzles or a real network connection.
 
 For a manual pass on a new build, try the following.
 

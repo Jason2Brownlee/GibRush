@@ -18,7 +18,7 @@ Kill six monsters in four seconds and you might hear someone laughing through th
 
 Listen between shots. Your heart pounds faster as the kills pile up and you take hits. Clear the room and you'll hear yourself catch your breath.
 
-Every dozen walkers you kill can bring in two more of the last monster you dropped. Think twice about saving the shambler for last.
+Every dozen walkers you kill can bring in four more of the last monster you dropped. They teleport in one at a time, about two seconds apart. You can run straight through the flashes without getting telefragged. Watch out for what comes through.
 
 Even a grunt can blow you to pieces. Your head goes flying, then a second burst of gibs erupts where you stood.
 
@@ -49,7 +49,7 @@ The monster count appears on screen once when you enter a level. Use `impulse 20
 
 Pack size includes the original monster. If a pack won't fit, the monsters spread out into nearby open space. Flyers, swimmers and bosses keep their usual numbers.
 
-Each map has room for up to 192 extra pack members, including ambushes. Reinforcements get a separate allowance of up to 24. They count toward the kill total and can't call in more reinforcements. A pack size of one turns both off.
+Each map has room for up to 192 extra pack members, including ambushes. Reinforcements get a separate allowance of up to 48. They count toward the kill total and can't call in more reinforcements. A pack size of one turns both off.
 
 ## Multikills and Bloodlust
 

@@ -16,6 +16,8 @@ void() GR_TestPulse =
 	local float deadline;
 	GR_EndStreak();
 	self.gr_call_ready = 0;
+	GR_Expect(GR_BeatVolume(4) >= 0.8 && GR_BeatVolume(12) == 1, "heartbeat headroom");
+	GR_Expect(GR_BeatVolume(0.5) < 0.3, "heartbeat fade");
 	GR_Stress(self, 10, 2);
 	GR_Heartbeat(10);
 	GR_Expect(!self.gr_beat_at, "isolated kill started heartbeat");
@@ -74,7 +76,8 @@ void() GR_TestCrowd =
 void() GR_TestReinforcements =
 {
 	local entity timer, blocker, e, backup, original;
-	local float before, count;
+	local float before, count, n, hp, fog;
+	local vector home, motion;
 	original = self;
 	self = spawn();
 	GR_CopyCombat(test_guard);
@@ -113,24 +116,43 @@ void() GR_TestReinforcements =
 	GR_WaveThink();
 	GR_Expect(timer.gr_retry && !gr_reinforced && total_monsters == before, "blocked wave counted");
 	remove(blocker);
-	GR_WaveThink();
+	home = test_player.origin;
+	motion = test_player.velocity;
+	hp = test_player.health;
+	setorigin(test_player, timer.origin);
+	test_player.velocity = '640 0 0';
+	GR_Expect(!GR_ClearArrival(test_player, timer.origin + '240 0 0'), "spawn in running path");
+	GR_Expect(GR_ClearArrival(test_player, timer.origin - '240 0 0'), "clear spot behind runner");
+	for (n = 1; n <= GR_WAVE_SIZE; n = n + 1)
+	{
+		GR_WaveThink();
+		GR_Expect(gr_reinforced == n && total_monsters == before + n, "one walker per arrival");
+		if (n < GR_WAVE_SIZE)
+			GR_Expect(timer.nextthink == time + GR_WAVE_GAP && !timer.gr_retry, "arrival delay");
+		GR_Expect(!find(world, classname, "teledeath"), "lethal arrival fog");
+	}
 	self = original;
 	GR_Expect(!find(world, classname, "gr_reinforcement"), "wave timer leak");
-	GR_Expect(gr_reinforced == 2 && total_monsters == before + 2, "wave total");
+	GR_Expect(test_player.health == hp, "player hurt by arrival");
 	e = nextent(world);
 	while (e)
 	{
+		if (e.think == play_teleport && vlen(e.origin - test_player.origin) < 300)
+			fog = fog + 1;
 		if (e.gr_is_backup)
 		{
 			count = count + 1;
 			backup = e;
 			GR_Expect(e.health == test_guard.gr_seed_health && e.enemy == test_player, "bad reinforcement");
 			GR_Expect(e.th_die && !e.gr_seed_health && !e.target && !e.targetname, "scripted reinforcement");
-			GR_Expect(vlen(e.origin - test_player.origin) >= GR_WAVE_CLEARANCE, "unsafe wave");
+			GR_Expect(GR_ClearArrival(test_player, e.origin), "unsafe wave");
 		}
 		e = nextent(e);
 	}
-	GR_Expect(count == 2, "missing reserves");
+	GR_Expect(count == GR_WAVE_SIZE, "missing reserves");
+	GR_Expect(fog == count, "missing teleport effects");
+	setorigin(test_player, home);
+	test_player.velocity = motion;
 	T_Damage(backup, world, test_player, 300);
 	GR_Expect(!gr_wave_kills, "recursive reinforcements");
 	gr_waves = GR_WAVE_LIMIT;

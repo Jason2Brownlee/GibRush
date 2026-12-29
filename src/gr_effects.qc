@@ -51,6 +51,13 @@ void(entity p, float now, float amount) GR_Stress =
 	if (p.gr_pulse >= 7) p.gr_winded = TRUE;
 };
 
+// Strong presence even on small speakers. Fade only the last two seconds.
+float(float strength) GR_BeatVolume =
+{
+	if (strength < 2) return strength * 0.4;
+	return 0.8 + 0.2 * (strength - 2) / (GR_PULSE_MAX - 2);
+};
+
 void(float now) GR_Heartbeat =
 {
 	local float strength;
@@ -63,7 +70,7 @@ void(float now) GR_Heartbeat =
 		if (self.waterlevel < 3)
 		{
 			sound(self, GR_BREATH, "rush/breath.wav", 0.75, ATTN_NORM);
-			self.gr_breath_until = now + 3.11;
+			self.gr_breath_until = now + 3.29;
 		}
 	}
 	if (strength <= 0)
@@ -74,7 +81,7 @@ void(float now) GR_Heartbeat =
 	// Ignore isolated kills. Once audible, let the pulse fade to silence.
 	if (!self.gr_beat_at && strength < 4) return;
 	if (now < self.gr_beat_at) return;
-	sound(self, GR_HEART, "rush/beat.wav", 0.12 + 0.70 * strength / GR_PULSE_MAX, ATTN_NONE);
+	sound(self, GR_HEART, "rush/beat.wav", GR_BeatVolume(strength), ATTN_NONE);
 	self.gr_beat_at = now + GR_BeatInterval(strength);
 };
 

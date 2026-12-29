@@ -379,8 +379,10 @@ void() W_FireRocket =
 	
 	GR_SpendRocket();
 	
-	// Sound volume tops out at 1. Leave room for the announcer.
-	if (GR_Active() && time < self.gr_duck_until)
+	// Leave room for the player's pulse during sustained rocket fire.
+	if (GR_Active() && self.gr_beat_at && GR_PulseAt(self, time) >= 2)
+		sound(self, CHAN_WEAPON, "weapons/sgun1.wav", 0.55, ATTN_NORM);
+	else if (GR_Active() && time < self.gr_duck_until)
 		sound(self, CHAN_WEAPON, "weapons/sgun1.wav", 0.62, ATTN_NORM);
 	else
 		sound(self, CHAN_WEAPON, "weapons/sgun1.wav", 1, ATTN_NORM);

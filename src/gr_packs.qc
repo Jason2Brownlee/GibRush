@@ -5,6 +5,7 @@
 // Run on first entry or on a dedicated think tick, never inline in damage
 // or trigger code. A nested findradius would corrupt splash traversal.
 void() FoundTarget;
+void(vector org) spawn_tfog;
 .entity gr_ticket;
 .float gr_seed_health, gr_packed, gr_source;
 float gr_placed, intermission_running;
@@ -124,7 +125,9 @@ void(entity source, float wave) GR_WakeCopy =
 		self.gr_is_backup = TRUE;
 		setmodel(self, source.gr_mesh);
 		gr_reinforced = gr_reinforced + 1;
-		particle(self.origin, '0 0 96', 73, 64);
+		// Stock visual splash and sound only. Never call spawn_tdeath.
+		// The monster is already in its final position when the fog appears.
+		spawn_tfog(self.origin);
 	}
 	else
 	{
@@ -144,6 +147,23 @@ void(entity source, float wave) GR_WakeCopy =
 	self.nextthink = self.nextthink + random() * 0.5;
 	total_monsters = total_monsters + 1;
 	gr_extras = gr_extras + 1;
+};
+
+// Check the actual landing spot and the next quarter-second of motion.
+// Use the closest point on the player's projected path, even at high speed.
+float(entity client, vector pos) GR_ClearArrival =
+{
+	local vector delta;
+	local float speed2, ahead;
+	delta = pos - client.origin;
+	speed2 = client.velocity * client.velocity;
+	if (speed2 > 1)
+	{
+		ahead = (delta * client.velocity) / speed2;
+		if (ahead > 0.25) ahead = 0.25;
+		if (ahead > 0) delta = delta - client.velocity * ahead;
+	}
+	return vlen(delta) >= GR_WAVE_CLEARANCE;
 };
 
 // Keep the close pattern for open rooms. In a crowd, rotate the search
@@ -189,10 +209,9 @@ float(float left, entity avoid, float wave) GR_Fill =
 			makevectors(dir);
 			yaw = yaw + step;
 			pos = source.origin + v_forward * radius;
-			if (wave && vlen(pos - avoid.origin) < GR_WAVE_CLEARANCE)
-				continue;
 			if (GR_TryFloor(source, pos, avoid))
 			{
+				if (wave && !GR_ClearArrival(avoid, self.origin)) continue;
 				GR_WakeCopy(source, wave);
 				left = left - 1;
 				self = source;
@@ -328,21 +347,33 @@ void(entity source) GR_QueueAmbush =
 // head. Only a timer may probe the room, never the splash damage loop.
 void() GR_WaveThink =
 {
-	local float before;
-	if (!intermission_running && gr_player.health > 0 && !gr_player.deadflag)
+	local float blocked;
+	if (intermission_running)
 	{
-		before = gr_reinforced;
-		self.gr_needed = GR_Fill(self.gr_needed, gr_player, TRUE);
-		if (gr_reinforced > before) GR_SendTotal();
+		remove(self);
+		return;
 	}
-	// One retry after actors have moved or the player has returned.
-	if (self.gr_needed && !intermission_running && !self.gr_retry)
+
+	// Re-probe each arrival against the current world. Never reserve a
+	// position in advance or leave a damaging trigger in the particle cloud.
+	blocked = TRUE;
+	if (gr_player.health > 0 && !gr_player.deadflag)
+		blocked = GR_Fill(1, gr_player, TRUE);
+	if (!blocked) GR_SendTotal();
+
+	// One retry per missing walker. A permanently blocked wave still ends.
+	if (blocked && !self.gr_retry)
 	{
 		self.gr_retry = TRUE;
 		self.nextthink = time + 1.4;
 		return;
 	}
-	remove(self);
+	self.gr_retry = FALSE;
+	self.gr_needed = self.gr_needed - 1;
+	if (self.gr_needed > 0)
+		self.nextthink = time + GR_WAVE_GAP;
+	else
+		remove(self);
 };
 
 void(entity attacker) GR_WaveKill =
