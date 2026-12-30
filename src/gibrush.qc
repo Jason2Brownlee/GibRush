@@ -51,8 +51,7 @@ float() GR_PackSize =
 	return n;
 };
 
-// Single-player uses the large HUD ammo number for level progress.
-// The actual rocket reserve stays full. Only count successful spawns.
+// Use the live map total. Round down so 100% requires the last kill.
 float() GR_KillPercent =
 {
 	if (total_monsters <= 0) return 0;
@@ -60,10 +59,30 @@ float() GR_KillPercent =
 	return floor(100 * killed_monsters / total_monsters);
 };
 
+// QuakeSpasm draws console notifications in the upper left. A trailing
+// carriage return lets the next print replace only this temporary line.
+// Refresh before the default three-second timeout, even between fights.
+.float gr_progress_at, gr_progress_percent;
+
+void() GR_Progress =
+{
+	local float percent;
+
+	if (total_monsters <= 0) return;
+	percent = GR_KillPercent();
+	if (time < self.gr_progress_at && percent == self.gr_progress_percent)
+		return;
+	bprint("Monsters ", ftos(percent), "%\r");
+	self.gr_progress_percent = percent;
+	self.gr_progress_at = time + 2;
+};
+
 void() GR_SpendRocket =
 {
-	if (GR_Active()) return;
-	self.ammo_rockets = self.ammo_rockets - 1;
+	if (GR_Active())
+		self.ammo_rockets = 100;
+	else
+		self.ammo_rockets = self.ammo_rockets - 1;
 	self.currentammo = self.ammo_rockets;
 };
 
@@ -125,7 +144,7 @@ void() GR_EntryReport =
 	self.gr_report_pending = FALSE;
 	if (gr_normal > 0)
 		centerprint(self, ftos(total_monsters), " monsters (", ftos(GR_Percent()),
-			"% of normal)\n+", ftos(gr_extras), " extra so far\nRocket counter = % killed");
+			"% of normal)\n+", ftos(gr_extras), " extra so far");
 	else
 		centerprint(self, "No monsters on this map");
 	GR_ReportPopulation();
@@ -272,8 +291,6 @@ void() GR_Status =
 {
 	if (total_monsters > 0)
 	{
-		centerprint(self, "Kills  ", ftos(killed_monsters), " / ",
-			ftos(total_monsters), "  (", ftos(GR_KillPercent()), "%)");
 		bprint("Killed ", ftos(killed_monsters), " of ", ftos(total_monsters),
 			" monsters (", ftos(GR_KillPercent()), "%)\n");
 	}

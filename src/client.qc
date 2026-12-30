@@ -982,7 +982,7 @@ void() PlayerPreThink =
 	if (time < self.pausetime)
 		self.velocity = '0 0 0';
 
-	if (!GR_Active() && time > self.attack_finished && self.currentammo == 0 && self.weapon != IT_AXE)
+	if(time > self.attack_finished && self.currentammo == 0 && self.weapon != IT_AXE)
 	{
 		self.weapon = W_BestWeapon ();
 		W_SetCurrentAmmo ();
@@ -1159,8 +1159,6 @@ void() PlayerPostThink =
 
 	if (self.view_ofs == '0 0 0')
 		return;		// intermission or finale
-	if (GR_Active())
-		self.currentammo = GR_KillPercent();
 	if (self.deadflag)
 		return;
 		
@@ -1175,6 +1173,8 @@ void() PlayerPostThink =
 // do weapon stuff
 
 	W_WeaponFrame ();
+	if (GR_Active() && !gr_packs_pending)
+		GR_Progress();
 
 // check to see if player landed and play landing sound	
 	if ((self.jump_flag < -300) && (self.flags & FL_ONGROUND) && (self.health > 0))

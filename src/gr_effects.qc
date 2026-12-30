@@ -324,6 +324,8 @@ void(entity rocket) GR_GradeBlast =
 	if (p.gr_chain > p.gr_longest)
 		p.gr_longest = p.gr_chain;
 	GR_Banner(p, n, record);
+	// QuakeSpasm clears notifications when it logs a centerprint.
+	p.gr_progress_at = 0;
 	if (!p.gr_no_tint)
 	{
 		p.gr_heat = GR_HeatAt(p, time) + 6 * n;
