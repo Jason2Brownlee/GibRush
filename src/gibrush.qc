@@ -26,7 +26,6 @@ float GR_GIB_SPREAD = 380;      // horizontal speed, per axis
 
 float gr_extras, gr_returns, gr_map_pack, gr_heavy_entry;
 float gr_normal, gr_triggered, gr_recycled;
-.float gr_report_pending;
 .float gr_best, gr_longest;
 entity gr_oldest, gr_newest;
 .entity gr_after;
@@ -63,43 +62,16 @@ float() GR_KillPercent =
 // carriage return lets the next print replace only this temporary line.
 // Refresh before the default three-second timeout, even between fights.
 .float gr_progress_at, gr_progress_percent;
-.string gr_quip;
-.float gr_quip_until, gr_blast_ready, gr_spawn_ready;
-
-// Share the notification line so the next percentage refresh keeps the
-// punchline visible. The two cooldowns keep busy rooms from spamming it.
-void(entity p, string line) GR_Quip =
-{
-	p.gr_quip = line;
-	p.gr_quip_until = time + 2.5;
-	p.gr_progress_at = 0;
-};
-
-void(entity p) GR_SpawnQuip =
-{
-	// A new pack takes precedence over a joke about the last blast.
-	if (time < p.gr_spawn_ready || p.deadflag || p.health <= 0) return;
-	GR_Quip(p, "Holy shit!");
-	p.gr_spawn_ready = time + 8;
-};
 
 void() GR_Progress =
 {
 	local float percent;
 
 	if (total_monsters <= 0) return;
-	if (self.gr_quip && time >= self.gr_quip_until)
-	{
-		self.gr_quip = string_null;
-		self.gr_progress_at = 0;
-	}
 	percent = GR_KillPercent();
 	if (time < self.gr_progress_at && percent == self.gr_progress_percent)
 		return;
-	if (self.gr_quip)
-		bprint("Monsters ", ftos(percent), "% ", self.gr_quip, "\r");
-	else
-		bprint("Monsters ", ftos(percent), "%\r");
+	bprint("Monsters ", ftos(percent), "%\r");
 	self.gr_progress_percent = percent;
 	self.gr_progress_at = time + 2;
 };
@@ -168,18 +140,20 @@ void() GR_ReportPopulation =
 	bprint("\n");
 };
 
-// Host_Spawn clears the client message after PutClientInServer. Wait for
-// the first playable frame. QuakeSpasm supports multiple strings per print.
+// Put the pack report in the local console during sign-on. QuakeSpasm
+// clears notifications when loading ends, leaving the console history.
+// Only fixed words and numeric counts go into the command buffer.
 void() GR_EntryReport =
 {
-	self.gr_report_pending = FALSE;
-	if (gr_normal > 0)
-		centerprint(self, ftos(total_monsters), " monsters (", ftos(GR_Percent()),
-			"% of normal)\n+", ftos(gr_extras), " extra so far");
-	else
-		centerprint(self, "No monsters on this map");
-	GR_ReportPopulation();
-	if (gr_extras >= 100 || gr_heavy_entry) GR_SpawnQuip(self);
+	localcmd("\necho Gib Rush | Pack size ");
+	localcmd(ftos(gr_map_pack));
+	localcmd(" | ");
+	localcmd(ftos(gr_normal));
+	localcmd(" original + ");
+	localcmd(ftos(gr_extras));
+	localcmd(" extra = ");
+	localcmd(ftos(total_monsters));
+	localcmd(" monsters\n");
 };
 
 // FIFO of non-solid heads and chunks. Never borrow .chain, which belongs

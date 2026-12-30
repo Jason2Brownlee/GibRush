@@ -8,7 +8,7 @@ float GR_CHAIN_WINDOW = 3;
 float GR_MAX_TINT = 80;   // Quake uses a 0..255 blend
 float GR_FADE = 12;       // tint units per second
 .float gr_rain_at, gr_laugh_at, gr_laugh_ready;
-.float gr_last_laugh, gr_last_scream, gr_last_return_call;
+.float gr_last_laugh, gr_last_scream, gr_last_phrase;
 .float gr_idle_at, gr_threat_until;
 // Expiry times for the previous five kills, newest first. The next kill
 // makes six if the oldest one is still in the rolling window.
@@ -19,7 +19,8 @@ float GR_FADE = 12;       // tint units per second
 .float gr_no_tint, gr_heat, gr_hold, gr_shade, gr_tint_at;
 .entity gr_lethal_rocket;
 .float gr_gibs;
-.float gr_blast_check, gr_blast_expire, gr_last_joke, gr_award_until;
+.float gr_blast_check, gr_blast_expire, gr_blast_ready, gr_last_joke;
+.float gr_spawn_until, gr_spawn_ready, gr_quip_ready;
 
 // Channels 5 and 6 leave the player voice and award calls free.
 float GR_HEART = 5;
@@ -159,31 +160,8 @@ void() GR_PrecacheVoice =
 	precache_sound("rush/immortal.wav");
 };
 
-string(float n) GR_Title =
-{
-	if (n >= 15) return "ARMAGEDDON!";
-	if (n >= 12) return "OBLITERATION!";
-	if (n >= 10) return "CARNAGE!";
-	if (n >= 8) return "GIB RUSH!";
-	if (n == 7) return "ANNIHILATION!";
-	if (n == 6) return "BLOODBATH!";
-	if (n == 5) return "MASSACRE!";
-	if (n == 4) return "ULTRA KILL!";
-	return "MULTI KILL!";
-};
-
-string(float streak) GR_Rank =
-{
-	if (streak >= 15) return "IMMORTAL";
-	if (streak >= 10) return "GODLIKE";
-	if (streak >= 7) return "RELENTLESS";
-	if (streak >= 5) return "DOMINATION";
-	if (streak >= 4) return "UNSTOPPABLE";
-	if (streak == 3) return "RAMPAGE";
-	return "BLOODLUST";
-};
-
-// Ranks persist on screen. Speak each milestone only on its exact hit.
+// Streaks count qualifying rockets, not the number of monsters killed.
+// Only the four upper ranks earn a single, short center banner.
 string(float streak) GR_Milestone =
 {
 	if (streak == 5) return "rush/domination.wav";
@@ -286,7 +264,7 @@ void(entity p, float now) GR_RecordKill =
 	{
 		// Defer the view check until the deaths have actually thrown
 		// their gibs and the rocket has been graded. Coalesce splash kills.
-		if (now >= p.gr_blast_ready)
+		if (!p.gr_muted && now >= p.gr_blast_ready)
 		{
 			if (!p.gr_blast_check) p.gr_blast_check = now + GR_REACTION_DELAY;
 			p.gr_blast_expire = now + 4;
@@ -309,7 +287,7 @@ void(entity p, float now) GR_RecordKill =
 void() GR_PauseStreak =
 {
 	self.gr_paused_at = time;
-	self.gr_blast_check = self.gr_award_until = self.gr_quip_until = 0;
+	self.gr_blast_check = self.gr_spawn_until = 0;
 	if (time > self.gr_chain_until) self.gr_chain = 0;
 	if (self.gr_beat_at > time)
 		sound(self, GR_HEART, "misc/null.wav", 1, ATTN_NONE);
@@ -343,6 +321,7 @@ void() GR_ToggleVoice =
 {
 	self.impulse = 0;
 	self.gr_pending = 0;
+	self.gr_blast_check = self.gr_spawn_until = 0;
 	self.gr_muted = !self.gr_muted;
 	if (self.gr_muted)
 	{
@@ -365,30 +344,19 @@ void() GR_ToggleTint =
 		bprint("Bloodlust tint on\n");
 };
 
-// Both the center banner and the spoken award take precedence. Leave
-// spawn warnings alone when a rocket lands just as a pack arrives.
-void(entity p, float duration) GR_AwardBusy =
+// Keep the numbers in impulse 200. Do not echo ordinary multikills or
+// repeat a rank on every rocket after reaching it.
+void(entity p) GR_Banner =
 {
-	if (time + duration > p.gr_award_until)
-		p.gr_award_until = time + duration;
-	if (p.gr_quip && p.gr_quip != "Holy shit!")
-		p.gr_quip_until = 0;
-};
-
-void(entity p, float n, float record) GR_Banner =
-{
-	local string mark;
-	if (!p.netname)
-		return;
-	GR_AwardBusy(p, cvar("scr_centertime"));
-	mark = "   Best ";
-	if (record) mark = "   NEW BEST ";
-	if (p.gr_chain > 1 && record)
-		centerprint(p, GR_Title(n), "  ", ftos(n), " gibs  NEW BEST!\n", GR_Rank(p.gr_chain), " x", ftos(p.gr_chain));
-	else if (p.gr_chain > 1)
-		centerprint(p, GR_Title(n), "  ", ftos(n), " gibs\n", GR_Rank(p.gr_chain), " x", ftos(p.gr_chain));
-	else
-		centerprint(p, GR_Title(n), "\n", ftos(n), " gibs", mark, ftos(p.gr_best));
+	if (!p.netname) return;
+	if (p.gr_chain == 5) centerprint(p, "DOMINATION!");
+	else if (p.gr_chain == 7) centerprint(p, "RELENTLESS!");
+	else if (p.gr_chain == 10) centerprint(p, "GODLIKE!");
+	else if (p.gr_chain == 15) centerprint(p, "IMMORTAL!");
+	else return;
+	if (p.gr_quip_ready < time + cvar("scr_centertime"))
+		p.gr_quip_ready = time + cvar("scr_centertime");
+	p.gr_progress_at = 0;
 };
 
 // Pick from 1..count, skipping the previous choice without rerolling.
@@ -435,26 +403,62 @@ float() GR_GibsInView =
 	return FALSE;
 };
 
-// Give the burst a short chance to outlast a queued or playing call.
-// A laugh can play alongside the text. No streak or single-rocket minimum.
-void() GR_BlastQuip =
+// The same recorded lines are available for returns and combat. Play
+// one complete line on the announcer channel with no printed equivalent.
+void(float n) GR_Phrase =
 {
-	if (!self.gr_blast_check || time < self.gr_blast_check) return;
-	if (time > self.gr_blast_expire)
+	local string clip;
+	if (n == 1) clip = "rush/cantstop.wav";
+	else if (n == 2) clip = "rush/devil.wav";
+	else if (n == 3) clip = "rush/backhell.wav";
+	else clip = "rush/denied.wav";
+	sound(self, GR_ANNOUNCER, clip, 1, ATTN_NONE);
+	self.gr_last_phrase = n;
+	self.gr_call_ready = time + 2.35;
+	self.gr_duck_until = self.gr_call_ready;
+	self.gr_quip_ready = time + 6;
+};
+
+// Queue only after an actual arrival. The entry packs can finish before
+// sign-on, so defer playback until PlayerPostThink.
+void(entity p) GR_SpawnQuip =
+{
+	if (p.gr_muted || p.deadflag || p.health <= 0 || time < p.gr_spawn_ready)
+		return;
+	p.gr_spawn_until = time + 3;
+};
+
+// Wait for the current sound and any queued award. Use one reaction
+// per burst so a quip and a laugh do not play back to back.
+void() GR_Quips =
+{
+	if (!self.gr_spawn_until && !self.gr_blast_check) return;
+	if (time > self.gr_spawn_until) self.gr_spawn_until = 0;
+	if (time > self.gr_blast_expire) self.gr_blast_check = 0;
+	if (self.gr_muted || self.gr_pending ||
+	    time < self.gr_call_ready || time < self.gr_quip_ready ||
+	    time < self.gr_breath_until)
+		return;
+	if (self.gr_spawn_until)
 	{
-		self.gr_blast_check = 0;
+		self.gr_spawn_until = self.gr_blast_check = self.gr_laugh_at = 0;
+		GR_Phrase(3);
+		self.gr_spawn_ready = time + 8;
 		return;
 	}
-	if (self.gr_pending || time < self.gr_award_until || time < self.gr_quip_until)
-		return;
+	if (!self.gr_blast_check || time < self.gr_blast_check) return;
 	self.gr_blast_check = 0;
+	if (self.gr_laugh_at)
+	{
+		if (random() < 0.5) return;
+	}
 	if (!GR_GibsInView()) return;
+	self.gr_laugh_at = 0;
 
+	if (self.gr_last_phrase == 1 || self.gr_last_phrase == 2)
+		self.gr_last_joke = self.gr_last_phrase;
 	self.gr_last_joke = GR_PickVoice(2, self.gr_last_joke);
-	if (self.gr_last_joke == 1)
-		GR_Quip(self, "Ludicrous gibs!");
-	else
-		GR_Quip(self, "Packet overflow, bitch!");
+	GR_Phrase(self.gr_last_joke);
 	self.gr_blast_ready = time + 6;
 };
 
@@ -463,14 +467,13 @@ void() GR_BlastQuip =
 void(entity rocket) GR_GradeBlast =
 {
 	local entity p;
-	local float n, record, streak, priority;
+	local float n, streak, priority;
 
 	p = rocket.owner;
 	n = rocket.gr_gibs;
 	if (p.classname != "player" || p.health <= 0 || p.deadflag || n < 1)
 		return;
-	record = (n > p.gr_best);
-	if (record)
+	if (n > p.gr_best)
 		p.gr_best = n;
 	if (n < 3)
 		return;
@@ -480,9 +483,7 @@ void(entity rocket) GR_GradeBlast =
 	p.gr_chain_until = time + GR_CHAIN_WINDOW;
 	if (p.gr_chain > p.gr_longest)
 		p.gr_longest = p.gr_chain;
-	GR_Banner(p, n, record);
-	// QuakeSpasm clears notifications when it logs a centerprint.
-	p.gr_progress_at = 0;
+	GR_Banner(p);
 	if (!p.gr_no_tint)
 	{
 		p.gr_heat = GR_HeatAt(p, time) + 6 * n;
@@ -494,9 +495,6 @@ void(entity rocket) GR_GradeBlast =
 
 	if (p.gr_muted) return;
 	streak = p.gr_chain;
-	// A record normally gets its own title. Keep a rare streak call
-	// if the new best is still below the first big blast award.
-	if (record && (n >= 10 || !GR_Milestone(streak))) streak = 0;
 	priority = GR_Priority(n, streak);
 
 	// One slot only. A major call can wait out a laugh, and a newer
@@ -533,7 +531,7 @@ void() GR_PlayerLaugh =
 
 	if (self.gr_pending && GR_Priority(self.gr_pending, self.gr_pending_chain))
 		return;
-	self.gr_pending = self.gr_laugh_at = 0;
+	self.gr_pending = self.gr_laugh_at = self.gr_blast_check = 0;
 	n = GR_PickVoice(5, self.gr_last_laugh);
 	self.gr_last_laugh = n;
 	if (n == 1)      { clip = "rush/laugh1.wav"; duration = 1.90; }
@@ -559,7 +557,6 @@ void() GR_Speak =
 	if (time < self.gr_call_at || time < self.gr_call_ready)
 		return;
 	sound(self, GR_ANNOUNCER, GR_Award(self.gr_pending, self.gr_pending_chain), 1, ATTN_NONE);
-	GR_AwardBusy(self, GR_CALL_GAP);
 	self.gr_call_ready = time + GR_CALL_GAP;
 	self.gr_duck_until = time + 1.35;
 	self.gr_pending = 0;
@@ -583,15 +580,8 @@ void() GR_ReturnVoice =
 
 	if (!self.gr_muted && random() < 0.4)
 	{
-		n = GR_PickVoice(4, self.gr_last_return_call);
-		self.gr_last_return_call = n;
-		if (n == 1) clip = "rush/cantstop.wav";
-		else if (n == 2) clip = "rush/devil.wav";
-		else if (n == 3) clip = "rush/backhell.wav";
-		else clip = "rush/denied.wav";
 		sound(self, CHAN_VOICE, "misc/null.wav", 1, ATTN_NONE);
-		sound(self, GR_ANNOUNCER, clip, 1, ATTN_NONE);
-		self.gr_call_ready = time + 2.35;
+		GR_Phrase(GR_PickVoice(4, self.gr_last_phrase));
 		return;
 	}
 
@@ -651,7 +641,7 @@ void() GR_EffectsFrame =
 	}
 	GR_Fade();
 	GR_Speak();
-	GR_BlastQuip();
+	GR_Quips();
 	GR_PlayerLaugh();
 	GR_Heartbeat(time);
 	GR_IdleBreath();

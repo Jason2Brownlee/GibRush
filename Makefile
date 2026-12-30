@@ -1,4 +1,4 @@
-VERSION   = 0.9.4
+VERSION   = 0.9.5
 QUAKE_DIR ?= $(HOME)/Games/Quake
 ifeq ($(shell uname),Darwin)
 QUAKE     ?= $(QUAKE_DIR)/QuakeSpasm-SDL2.app

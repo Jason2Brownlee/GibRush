@@ -1,25 +1,98 @@
-GIB RUSH  0.8.4
+GIB RUSH  0.9.5
 A single-player Quake mod by Jason Brownlee
 
-- Fight packs of monsters and teleporting reinforcements.
-- Your only weapon is a rapid-fire rocket launcher with unlimited
-  ammo and 4x damage against monsters. Quad Damage stacks.
-- Gib three or more monsters with one rocket for a multikill.
-  Score another within three seconds for Bloodlust.
-- Respawn near where you died. You keep your keys and kills.
-  You lose armor and power-ups.
+One rocket launcher. Unlimited ammo. Up to six monsters where Quake
+put one. Reach the exit or go for 100% kills. Watch out for the next
+wave just when you think you've cleared the map.
 
 PLAY
 
-Extract the ZIP into your Quake folder so gibrush sits beside id1.
-Start QuakeSpasm with -game gibrush, or type "game gibrush" in the
+Extract the release ZIP into your Quake folder so gibrush sits beside
+id1. Start QuakeSpasm with -game gibrush, or type "game gibrush" in the
 console. Start a new single-player game and pick your usual skill.
 
-MONSTER COUNT
+Your rocket launcher fires every 0.55 seconds. Direct hits and splash
+deal 4x damage to monsters. Quad Damage stacks. The HUD stays at 100
+rockets. Weapon and ammo pickups and dropped backpacks are gone. Walk
+over the old pickup spots to fire any map triggers attached to them.
+Health, armor, keys and power-ups still work.
 
-Try the defaults first. Skill sets the starting monsters on each map.
-Gib Rush adds walkers in packs of up to six, including the original,
-where space allows. Flyers, swimmers and bosses stay at normal numbers.
+MULTIKILLS AND STREAKS
+
+Gib at least three monsters with one rocket for a multikill. The direct
+hit and splash count together. Each qualifying rocket adds one to your
+streak and gives you three seconds to land the next multikill. Smaller
+hits neither extend nor break the streak.
+
+    GIBS PER ROCKET              MULTIKILLS IN A ROW
+      3      Multi Kill             2    Bloodlust
+      4      Ultra Kill             3    Rampage
+      5      Massacre               4    Unstoppable
+      6      Bloodbath              5    Domination
+      7      Annihilation           7    Relentless
+      8-9    Gib Rush              10    Godlike
+     10-11   Carnage               15    Immortal
+     12-14   Obliteration
+     15+     Armageddon
+
+The announcer can call the hit or the streak. Big awards take priority
+and some calls get skipped in a busy fight. Only Domination, Relentless,
+Godlike and Immortal flash in the center when you reach them.
+
+Death pauses the streak clock. If you die with a second left, you get
+that second back when you respawn. The red tint and recent kill history
+resume too. The streak starts over on a new map. Your best rocket and
+longest streak carry through normal level exits. Use impulse 200 to
+check them.
+
+BACK FROM HELL
+
+You always gib. You return automatically after about 1.25 seconds with
+100 health, your keys and two seconds of protection. You lose armor
+and temporary power-ups. Dead monsters stay dead. Monsters chasing you
+can pick up the chase as soon as you're back.
+
+Gib Rush tries the death spot and your recent footsteps first. If
+blocked, you may telefrag a nearby monster. The game checks nearby
+ground before falling back to the map entrance.
+
+MONSTERS
+
+The console reports pack size and population once on map entry.
+"Monsters" in the upper left shows the percentage killed, rounded down.
+New ambushes and reinforcements increase the total, so the percentage
+can drop. You can still use the exit before reaching 100%.
+
+Packs include the original walker and as many copies as will fit.
+Flyers, swimmers and bosses keep their original numbers. Scripted
+packs can spring out mid-map. The limit is 192 extra pack monsters.
+
+With packs enabled, every 12 walkers you kill can bring in up to four
+more, one at a time. Reinforcements don't count toward the next wave.
+There are up to 12 waves per map. Blocked arrivals can be skipped.
+
+SOUND AND EFFECTS
+
+Multikills redden the screen. Kills and damage raise your heartbeat.
+Six kills in four seconds can trigger one of five laughs, even across
+several rockets. After a fight you may hear heavy breathing. During
+quiet stretches you may hear a breath or sigh.
+
+Quips are voice-only. You may hear "Back from hell!" if a map opens
+with 100 or more extras or a pack of at least three heavy monsters.
+During play, four arrivals in six seconds or two heavy arrivals in
+four seconds can trigger the same call. Ogres, Death Knights, Fiends,
+Vores and Shamblers count as heavy.
+
+If at least 12 gib pieces appear to be in view after six kills in four
+seconds, you may hear "Can't be stopped!" or "The Devil's right hand!"
+instead of a laugh. Quips wait for a gap and expire if the announcer
+stays busy. Respawns get a scream or a spoken line.
+
+Gibs last up to three minutes. The game keeps up to 256 pieces and
+creates at most 28 per frame. Older pieces make way for new ones.
+
+CONSOLE COMMANDS
 
 Open the console (~) to change skill or pack size.
 
@@ -40,14 +113,12 @@ Pack size lasts for the session. Both settings take effect on the
 next map. To apply them now, type "restart" in the console.
 This resets your progress on the current map.
 
-STATS AND EFFECTS
-
-    impulse 200    Show monster counts, pack sizes and personal bests
-    impulse 207    Toggle the announcer
+    impulse 200    Show counts, pack sizes, records and debris stats
+    impulse 207    Toggle the announcer and spoken quips
     impulse 208    Toggle the red Bloodlust tint
 
-Both toggles apply immediately and last for this map.
-Muting the announcer leaves your heartbeat, laughter and breathing on.
+Both toggles apply immediately and last for this map. Muting the
+announcer leaves screams, laughter, breathing and heartbeat on.
 
 https://github.com/Jason2Brownlee/GibRush
 Jason.Brownlee05@gmail.com

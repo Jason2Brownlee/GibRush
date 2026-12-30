@@ -5,6 +5,7 @@
 // Run placement on a dedicated think tick, never inline in damage or
 // trigger code. A nested findradius would corrupt splash traversal.
 void() FoundTarget;
+void(entity p) GR_SpawnQuip;
 void(vector org) spawn_tfog;
 .entity gr_ticket;
 .float gr_seed_health, gr_packed, gr_source;
@@ -307,7 +308,8 @@ void() GR_EntryPackThink =
 	if (!gr_packs_pending)
 	{
 		if (gr_extras) GR_SendTotal();
-		gr_player.gr_report_pending = TRUE;
+		GR_EntryReport();
+		if (gr_extras >= 100 || gr_heavy_entry) GR_SpawnQuip(gr_player);
 	}
 };
 
@@ -340,7 +342,7 @@ void(entity start) GR_PlacePacks =
 		}
 	}
 	if (!gr_packs_pending)
-		self.gr_report_pending = TRUE;
+		GR_EntryReport();
 };
 
 // A relay can fire during T_RadiusDamage or while a teleporter is moving
