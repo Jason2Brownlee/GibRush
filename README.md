@@ -14,34 +14,6 @@ Fight your way to the exit in single-player Quake, or try to clear the map. The 
 - Your screen reddens and your heart pounds. Kill six monsters in four seconds and you might start laughing. Gibs can stick around for up to three minutes.
 - You always gib on death. You usually come back near the action with your keys, two seconds of protection and the monsters still after you.
 
-## Keep the streak alive
-
-Each multikill adds **one** to the streak and restarts the three-second clock. A rocket that gibs eight monsters still counts as one multikill. Smaller hits let the clock run down.
-
-**Death pauses the clock.** Die with one second left and you have one second left when you return. Your Bloodlust tint and recent kill history resume too. A new map starts a fresh streak.
-
-| Multikills in a row | Rank |
-| ---: | --- |
-| 2 | Bloodlust |
-| 3 | Rampage |
-| 4 | Unstoppable |
-| 5 | Domination |
-| 7 | Relentless |
-| 10 | Godlike |
-| 15 | Immortal |
-
-The announcer calls out big hits and streaks when there's room between sounds. Only the last four ranks get a short center banner. Use `impulse 200` in the console to see your best rocket, longest streak and map statistics.
-
-Kill six monsters in four seconds with at least 12 gib pieces in view and you might hear **“Ludicrous gibs!”**, **“Packet overflow!”** or **“It’s gibs with a capital G!”** instead of a laugh. The announcer picks a voice-only quip at random, skipping the one you just heard. Respawns have their own recordings.
-
-## Tune the crowd
-
-Start with the defaults. Quake's skill setting determines which monsters start on the map. Gib Rush adds packs of walkers where there's room. Kill 12 eligible walkers and up to four reinforcements can teleport in.
-
-When four walkers arrive in six seconds, or three heavy monsters like Fiends or Shamblers arrive in four, you may hear **“Holy crap!”** The announcer saves it for a gap between calls.
-
-To cap packs at four on the next map, type `impulse 204` in the console. Use `impulse 201` for the original monster population without reinforcements. See the [player guide](readme.txt) for all settings, awards and respawn rules.
-
 <details>
 <summary>Build and release</summary>
 
