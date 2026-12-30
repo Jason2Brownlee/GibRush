@@ -2,7 +2,7 @@
 
 [![Gib Rush trailer](images/GibRush-Title.jpg)](https://youtu.be/5xign7kr80Y)
 
-**[Watch the teaser](https://youtu.beQXrVNTRIQmY)** | **[Watch the trailer](https://youtu.be/5xign7kr80Y)** | **[Download Gib Rush](https://github.com/Jason2Brownlee/GibRush/releases)** | **[Install and configure](readme.txt)**
+**[Watch the teaser](https://youtu.be/QXrVNTRIQmY)** | **[Watch the trailer](https://youtu.be/5xign7kr80Y)** | **[Download Gib Rush](https://github.com/Jason2Brownlee/GibRush/releases)** | **[Install and configure](readme.txt)**
 
 - Fight packs of up to six monsters on the original maps. Reinforcements teleport in mid-fight.
 - Your only weapon is a rapid-fire rocket launcher with unlimited ammo and **4× damage** against monsters. Quad Damage stacks.
