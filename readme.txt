@@ -1,4 +1,4 @@
-GIB RUSH  0.9.8
+GIB RUSH  0.9.9
 A single-player Quake mod by Jason Brownlee
 
 One rocket launcher. Unlimited ammo. Up to six monsters where Quake
@@ -79,9 +79,10 @@ several rockets. After a fight you may hear heavy breathing. During
 quiet stretches you may hear a breath or sigh.
 
 Kill six monsters in four seconds with at least 12 gib pieces in view
-and you may hear "Ludicrous gibs!" or "Packet overflow!" instead of
-a laugh. The two quips alternate and wait for a gap in the awards.
-They play as voice only. Respawns have their own screams and lines.
+and you may hear "Ludicrous gibs!", "Packet overflow!" or "It's gibs
+with a capital G!" instead of a laugh. These voice-only quips wait
+for a gap in the awards. The announcer picks one at random and skips
+the last one you heard. Respawns have their own screams and lines.
 
 You may hear "Holy crap!" when four walkers arrive in six seconds
 or three heavy monsters arrive in four seconds. Fiends, Shamblers,

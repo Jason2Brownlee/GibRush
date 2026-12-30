@@ -1,4 +1,4 @@
-VERSION   = 0.9.8
+VERSION   = 0.9.9
 QUAKE_DIR ?= $(HOME)/Games/Quake
 ifeq ($(shell uname),Darwin)
 QUAKE     ?= $(QUAKE_DIR)/QuakeSpasm-SDL2.app
@@ -17,7 +17,8 @@ PLAY_MODE ?= fullscreen
 # Only precache optional voice lines supplied with this build.
 QUIP_FLAGS = $(if $(wildcard sound/rush/holycrap.wav),-DGR_HOLYCRAP=1) \
              $(if $(wildcard sound/rush/ludicrous.wav),-DGR_LUDICROUS=1) \
-             $(if $(wildcard sound/rush/overflow.wav),-DGR_OVERFLOW=1)
+             $(if $(wildcard sound/rush/overflow.wav),-DGR_OVERFLOW=1) \
+             $(if $(wildcard sound/rush/capitalg.wav),-DGR_CAPITALG=1)
 
 .PHONY: build compiler install run play stage release dist snapshot clean
 

@@ -124,17 +124,32 @@ void(float now) GR_Heartbeat =
 };
 
 // Empty slots stay silent and never compete with awards or laughs.
-string gr_pack_clip, gr_gibs_clip, gr_overflow_clip;
+string gr_pack_clip, gr_joke1, gr_joke2, gr_joke3;
+float gr_joke_count;
+
+// Pack the available clips into consecutive slots at map load so
+// optional recordings can be omitted in any combination.
+void(string clip) GR_AddGibQuip =
+{
+	gr_joke_count = gr_joke_count + 1;
+	if (gr_joke_count == 1) gr_joke1 = clip;
+	else if (gr_joke_count == 2) gr_joke2 = clip;
+	else gr_joke3 = clip;
+};
+
 void() GR_PrecacheVoice =
 {
 #ifdef GR_HOLYCRAP
 	gr_pack_clip = precache_sound("rush/holycrap.wav");
 #endif
 #ifdef GR_LUDICROUS
-	gr_gibs_clip = precache_sound("rush/ludicrous.wav");
+	GR_AddGibQuip(precache_sound("rush/ludicrous.wav"));
 #endif
 #ifdef GR_OVERFLOW
-	gr_overflow_clip = precache_sound("rush/overflow.wav");
+	GR_AddGibQuip(precache_sound("rush/overflow.wav"));
+#endif
+#ifdef GR_CAPITALG
+	GR_AddGibQuip(precache_sound("rush/capitalg.wav"));
 #endif
 	precache_sound("rush/beat.wav");
 	precache_sound("rush/breath.wav");
@@ -275,7 +290,7 @@ void(entity p, float now) GR_RecordKill =
 	{
 		// Defer the view check until the deaths have actually thrown
 		// their gibs and the rocket has been graded. Coalesce splash kills.
-		if ((gr_gibs_clip || gr_overflow_clip) && !p.gr_muted && now >= p.gr_blast_ready)
+		if (gr_joke_count && !p.gr_muted && now >= p.gr_blast_ready)
 		{
 			if (!p.gr_blast_check) p.gr_blast_check = now + GR_REACTION_DELAY;
 			p.gr_blast_expire = now + 4;
@@ -419,6 +434,10 @@ void(string clip) GR_PlayLine =
 {
 	sound(self, GR_ANNOUNCER, clip, 1, ATTN_NONE);
 	self.gr_call_ready = time + 2.35;
+#ifdef GR_CAPITALG
+	// Give the longer punchline room to finish on the letter G.
+	if (clip == "rush/capitalg.wav") self.gr_call_ready = time + 2.85;
+#endif
 	self.gr_duck_until = self.gr_call_ready;
 	self.gr_quip_ready = time + 6;
 };
@@ -459,14 +478,11 @@ void() GR_Quips =
 	if (!GR_GibsInView()) return;
 	self.gr_laugh_at = 0;
 
-	if (gr_gibs_clip && gr_overflow_clip)
-		self.gr_last_joke = GR_PickVoice(2, self.gr_last_joke);
-	else if (gr_gibs_clip)
-		self.gr_last_joke = 1;
-	else
-		self.gr_last_joke = 2;
-	if (self.gr_last_joke == 1) GR_PlayLine(gr_gibs_clip);
-	else GR_PlayLine(gr_overflow_clip);
+	if (gr_joke_count == 1) self.gr_last_joke = 1;
+	else self.gr_last_joke = GR_PickVoice(gr_joke_count, self.gr_last_joke);
+	if (self.gr_last_joke == 1) GR_PlayLine(gr_joke1);
+	else if (self.gr_last_joke == 2) GR_PlayLine(gr_joke2);
+	else GR_PlayLine(gr_joke3);
 	self.gr_blast_ready = time + 6;
 };
 

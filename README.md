@@ -32,7 +32,7 @@ Each multikill adds **one** to the streak and restarts the three-second clock. A
 
 The announcer calls out big hits and streaks when there's room between sounds. Only the last four ranks get a short center banner. Use `impulse 200` in the console to see your best rocket, longest streak and map statistics.
 
-Kill six monsters in four seconds with at least 12 gib pieces in view and you might hear **“Ludicrous gibs!”** or **“Packet overflow!”** instead of a laugh. The two voice-only quips alternate when the announcer is free. Respawns have their own recordings.
+Kill six monsters in four seconds with at least 12 gib pieces in view and you might hear **“Ludicrous gibs!”**, **“Packet overflow!”** or **“It’s gibs with a capital G!”** instead of a laugh. The announcer picks a voice-only quip at random, skipping the one you just heard. Respawns have their own recordings.
 
 ## Tune the crowd
 
@@ -55,13 +55,14 @@ make snapshot    # Zip the source project
 make clean       # Remove build/ and dist/
 ```
 
-The build detects optional recordings in `sound/rush/` individually. Use mono 16-bit PCM WAV files at 44.1 kHz, up to 2.3 seconds each.
+The build detects optional recordings in `sound/rush/` individually. Use mono 16-bit PCM WAV files at 44.1 kHz, up to 2.3 seconds each (2.8 seconds for `capitalg.wav`).
 
 | File | Event |
 | --- | --- |
 | `holycrap.wav` | “Holy crap!” for a large group or a heavy pack |
 | `ludicrous.wav` | “Ludicrous gibs!” after a burst of kills |
 | `overflow.wav` | “Packet overflow!” for the same event |
+| `capitalg.wav` | “It’s gibs with a capital G!” for the same event |
 
 Missing lines stay silent. The mod never substitutes a respawn clip or prints the quip as text.
 
