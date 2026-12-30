@@ -463,6 +463,97 @@ float(vector pos) GR_ReturnFloor =
 	return TRUE;
 };
 
+// Only try new locations on the same side of the world geometry.
+float(vector pos) GR_ReturnVisible =
+{
+	traceline(self.gr_fatal, pos, TRUE, self);
+	return (!trace_startsolid && trace_fraction == 1 && !trace_inwater);
+};
+
+// Only ordinary grounded walkers. Leave bosses, explosive Spawns and
+// scripted guards alone. Test the full player hull before dealing damage.
+float(entity guard) GR_CanReplace =
+{
+	local entity saved_owner;
+	local float ok;
+
+	if (!(guard.flags & FL_MONSTER) || !(guard.flags & FL_ONGROUND) ||
+	    (!guard.gr_seed_health && !guard.gr_full_health) ||
+	    guard.movetype != MOVETYPE_STEP || guard.solid != SOLID_SLIDEBOX ||
+	    guard.health <= 0 || !guard.takedamage || guard.groundentity != world ||
+	    guard.classname == "monster_tarbaby" || guard.target || guard.killtarget ||
+	    guard.targetname || fabs(guard.origin_z - self.gr_fatal_z) > 48)
+		return FALSE;
+	if (!GR_ReturnVisible(guard.origin)) return FALSE;
+
+	// NetQuake ignores the moving entity's owner in a hull trace.
+	// Ignore only this candidate. Restore ownership before any damage.
+	saved_owner = self.owner;
+	self.owner = guard;
+	ok = GR_ReturnFloor(guard.origin);
+	self.owner = saved_owner;
+	return ok;
+};
+
+float() GR_ReturnTelefrag =
+{
+	local entity guard, victim;
+	local float dist, nearest;
+	local vector landing;
+
+	nearest = 192;
+	victim = world;
+	guard = findradius(self.gr_fatal, nearest);
+	while (guard)
+	{
+		dist = vlen(guard.origin - self.gr_fatal);
+		if (dist < nearest)
+		{
+			if (GR_CanReplace(guard))
+			{
+				nearest = dist;
+				victim = guard;
+				landing = self.origin;
+			}
+		}
+		guard = guard.chain;
+	}
+	if (!victim) return FALSE;
+
+	// One direct kill after the radius walk, never a lingering touch field.
+	// Count the death normally without awarding a rocket multikill.
+	setorigin(self, landing);
+	T_Damage(victim, self, self, 50000);
+	if (victim.solid != SOLID_NOT) return FALSE;
+	self.flags = self.flags | FL_ONGROUND;
+	self.groundentity = world;
+	return TRUE;
+};
+
+// A blocked return with no suitable victim may still have room to one
+// side. Check eight directions at each of two distances before giving up.
+float() GR_ReturnNearby =
+{
+	local float i, radius;
+	local vector angles, pos;
+
+	angles = '0 0 0';
+	angles_y = self.gr_facing;
+	for (radius = 48; radius <= 96; radius = radius + 48)
+	{
+		for (i = 0; i < 8; i = i + 1)
+		{
+			makevectors(angles);
+			angles_y = angles_y + 45;
+			pos = self.gr_fatal + v_forward * radius;
+			if (!GR_ReturnVisible(pos)) continue;
+			if (GR_ReturnFloor(pos))
+				return TRUE;
+		}
+	}
+	return FALSE;
+};
+
 float() GR_ReturnHere =
 {
 	local vector entrance;
@@ -474,6 +565,8 @@ float() GR_ReturnHere =
 		ok = GR_ReturnFloor(self.gr_recent);
 	if (!ok && self.gr_steps > 1)
 		ok = GR_ReturnFloor(self.gr_previous);
+	if (!ok) ok = GR_ReturnTelefrag();
+	if (!ok) ok = GR_ReturnNearby();
 	if (!ok)
 	{
 		setorigin(self, entrance);

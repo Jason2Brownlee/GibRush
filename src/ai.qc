@@ -723,7 +723,11 @@ void(float dist) ai_run =
 // check knowledge of enemy
 	enemy_vis = visible(self.enemy);
 	if (enemy_vis)
+	{
 		self.search_time = time + 5;
+		if (gr_player && self.enemy == gr_player)
+			gr_player.gr_threat_until = time + 2;
+	}
 
 // look for other coop players
 	if (coop && self.search_time < time)

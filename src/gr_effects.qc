@@ -8,7 +8,8 @@ float GR_CHAIN_WINDOW = 3;
 float GR_MAX_TINT = 80;   // Quake uses a 0..255 blend
 float GR_FADE = 12;       // tint units per second
 .float gr_rain_at, gr_laugh_at, gr_laugh_ready;
-.float gr_alt_laugh, gr_alt_scream;
+.float gr_alt_laugh, gr_last_scream, gr_last_return_call;
+.float gr_idle_at, gr_threat_until;
 // Expiry times for the previous five kills, newest first. The next kill
 // makes six if the oldest one is still in the rolling window.
 .float gr_kill1, gr_kill2, gr_kill3, gr_kill4, gr_kill5;
@@ -51,6 +52,41 @@ void(entity p, float now, float amount) GR_Stress =
 	if (p.gr_pulse >= 7) p.gr_winded = TRUE;
 };
 
+// Wait for a quiet stretch. Shooting, visible pursuit and submersion
+// reset the timer. Damage and kills also stop breath sounds in GR_Stress.
+void() GR_IdleBreath =
+{
+	if (self.waterlevel >= 3 || self.button0 || self.show_hostile > time ||
+	    self.gr_threat_until > time || self.pain_finished > time)
+	{
+		if (self.gr_breath_until > time)
+			sound(self, GR_BREATH, "misc/null.wav", 1, ATTN_NONE);
+		self.gr_breath_until = self.gr_idle_at = 0;
+		return;
+	}
+	if (self.gr_pulse || self.gr_pending || self.gr_laugh_at ||
+	    time < self.gr_call_ready || time < self.gr_breath_until)
+	{
+		self.gr_idle_at = 0;
+		return;
+	}
+	if (!self.gr_idle_at)
+		self.gr_idle_at = time + 18 + random() * 17;
+	if (time < self.gr_idle_at) return;
+
+	self.gr_idle_at = 0;
+	if (random() < 0.5)
+	{
+		sound(self, GR_BREATH, "rush/idle.wav", 0.45, ATTN_NORM);
+		self.gr_breath_until = time + 3.6;
+	}
+	else
+	{
+		sound(self, GR_BREATH, "rush/sigh.wav", 0.42, ATTN_NORM);
+		self.gr_breath_until = time + 1.26;
+	}
+};
+
 // Strong presence even on small speakers. Fade only the last two seconds.
 float(float strength) GR_BeatVolume =
 {
@@ -91,6 +127,13 @@ void() GR_PrecacheVoice =
 	precache_sound("rush/breath.wav");
 	precache_sound("rush/return1.wav");
 	precache_sound("rush/return2.wav");
+	precache_sound("rush/return3.wav");
+	precache_sound("rush/cantstop.wav");
+	precache_sound("rush/devil.wav");
+	precache_sound("rush/backhell.wav");
+	precache_sound("rush/denied.wav");
+	precache_sound("rush/idle.wav");
+	precache_sound("rush/sigh.wav");
 	precache_sound("rush/laugh1.wav");
 	precache_sound("rush/laugh2.wav");
 	precache_sound("misc/null.wav");
@@ -269,7 +312,10 @@ void() GR_ToggleVoice =
 	self.gr_pending = 0;
 	self.gr_muted = !self.gr_muted;
 	if (self.gr_muted)
+	{
+		sound(self, GR_ANNOUNCER, "misc/null.wav", 1, ATTN_NONE);
 		bprint("Announcer off for this map\n");
+	}
 	else
 		bprint("Announcer on\n");
 };
@@ -416,6 +462,57 @@ void() GR_BloodRain =
 		particle(top + v_right * (i * 10), '0 0 -128', 73, 24);
 };
 
+// Pick from 1..count, skipping the previous choice without rerolling.
+float(float count, float last) GR_PickVoice =
+{
+	local float n;
+	if (last) count = count - 1;
+	n = 1 + floor(random() * count);
+	if (n > count) n = count;
+	if (last && n >= last) n = n + 1;
+	return n;
+};
+
+// Play one reaction per return. Share the cooldown with awards and laughs.
+void() GR_ReturnVoice =
+{
+	local float n;
+	local string clip;
+
+	if (!self.gr_muted && random() < 0.4)
+	{
+		n = GR_PickVoice(4, self.gr_last_return_call);
+		self.gr_last_return_call = n;
+		if (n == 1) clip = "rush/cantstop.wav";
+		else if (n == 2) clip = "rush/devil.wav";
+		else if (n == 3) clip = "rush/backhell.wav";
+		else clip = "rush/denied.wav";
+		sound(self, CHAN_VOICE, "misc/null.wav", 1, ATTN_NONE);
+		sound(self, GR_ANNOUNCER, clip, 1, ATTN_NONE);
+		self.gr_call_ready = time + 2.35;
+		return;
+	}
+
+	n = GR_PickVoice(3, self.gr_last_scream);
+	self.gr_last_scream = n;
+	if (n == 1)
+	{
+		clip = "rush/return1.wav";
+		self.gr_call_ready = time + 2.30;
+	}
+	else if (n == 2)
+	{
+		clip = "rush/return2.wav";
+		self.gr_call_ready = time + 1.90;
+	}
+	else
+	{
+		clip = "rush/return3.wav";
+		self.gr_call_ready = time + 2.95;
+	}
+	sound(self, CHAN_VOICE, clip, 0.96, ATTN_NORM);
+};
+
 void() GR_Rebirth =
 {
 	self.gr_pending = 0;
@@ -429,17 +526,8 @@ void() GR_Rebirth =
 	if (time < self.gr_call_ready)
 		sound(self, GR_ANNOUNCER, "misc/null.wav", 1, ATTN_NONE);
 	sound(self, CHAN_BODY, "player/teledth1.wav", 0.32, ATTN_NORM);
-	if (self.gr_alt_scream)
-	{
-		sound(self, CHAN_VOICE, "rush/return2.wav", 0.96, ATTN_NORM);
-		self.gr_call_ready = time + 1.90;
-	}
-	else
-	{
-		sound(self, CHAN_VOICE, "rush/return1.wav", 0.96, ATTN_NORM);
-		self.gr_call_ready = time + 2.30;
-	}
-	self.gr_alt_scream = !self.gr_alt_scream;
+	GR_ReturnVoice();
+	self.gr_idle_at = 0;
 	self.gr_duck_until = self.gr_call_ready;
 	self.gr_laugh_at = 0;
 	// The client shows a short red pain tint. Health, armor and aim stay intact.
@@ -463,4 +551,5 @@ void() GR_EffectsFrame =
 	GR_Speak();
 	GR_PlayerLaugh();
 	GR_Heartbeat(time);
+	GR_IdleBreath();
 };
