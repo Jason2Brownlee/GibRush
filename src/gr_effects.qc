@@ -8,7 +8,7 @@ float GR_CHAIN_WINDOW = 3;
 float GR_MAX_TINT = 80;   // Quake uses a 0..255 blend
 float GR_FADE = 12;       // tint units per second
 .float gr_rain_at, gr_laugh_at, gr_laugh_ready;
-.float gr_last_laugh, gr_last_scream, gr_last_phrase;
+.float gr_last_laugh, gr_last_scream, gr_last_return_call;
 .float gr_idle_at, gr_threat_until;
 // Expiry times for the previous five kills, newest first. The next kill
 // makes six if the oldest one is still in the rolling window.
@@ -123,8 +123,19 @@ void(float now) GR_Heartbeat =
 	self.gr_beat_at = now + GR_BeatInterval(strength);
 };
 
+// Empty slots stay silent and never compete with awards or laughs.
+string gr_pack_clip, gr_gibs_clip, gr_overflow_clip;
 void() GR_PrecacheVoice =
 {
+#ifdef GR_HOLYSHIT
+	gr_pack_clip = precache_sound("rush/holyshit.wav");
+#endif
+#ifdef GR_LUDICROUS
+	gr_gibs_clip = precache_sound("rush/ludicrous.wav");
+#endif
+#ifdef GR_OVERFLOW
+	gr_overflow_clip = precache_sound("rush/overflow.wav");
+#endif
 	precache_sound("rush/beat.wav");
 	precache_sound("rush/breath.wav");
 	precache_sound("rush/return1.wav");
@@ -264,7 +275,7 @@ void(entity p, float now) GR_RecordKill =
 	{
 		// Defer the view check until the deaths have actually thrown
 		// their gibs and the rocket has been graded. Coalesce splash kills.
-		if (!p.gr_muted && now >= p.gr_blast_ready)
+		if ((gr_gibs_clip || gr_overflow_clip) && !p.gr_muted && now >= p.gr_blast_ready)
 		{
 			if (!p.gr_blast_check) p.gr_blast_check = now + GR_REACTION_DELAY;
 			p.gr_blast_expire = now + 4;
@@ -403,17 +414,10 @@ float() GR_GibsInView =
 	return FALSE;
 };
 
-// The same recorded lines are available for returns and combat. Play
-// one complete line on the announcer channel with no printed equivalent.
-void(float n) GR_Phrase =
+// Respawn lines and combat quips share a channel and timing only.
+void(string clip) GR_PlayLine =
 {
-	local string clip;
-	if (n == 1) clip = "rush/cantstop.wav";
-	else if (n == 2) clip = "rush/devil.wav";
-	else if (n == 3) clip = "rush/backhell.wav";
-	else clip = "rush/denied.wav";
 	sound(self, GR_ANNOUNCER, clip, 1, ATTN_NONE);
-	self.gr_last_phrase = n;
 	self.gr_call_ready = time + 2.35;
 	self.gr_duck_until = self.gr_call_ready;
 	self.gr_quip_ready = time + 6;
@@ -423,7 +427,7 @@ void(float n) GR_Phrase =
 // sign-on, so defer playback until PlayerPostThink.
 void(entity p) GR_SpawnQuip =
 {
-	if (p.gr_muted || p.deadflag || p.health <= 0 || time < p.gr_spawn_ready)
+	if (!gr_pack_clip || p.gr_muted || p.deadflag || p.health <= 0 || time < p.gr_spawn_ready)
 		return;
 	p.gr_spawn_until = time + 3;
 };
@@ -442,7 +446,7 @@ void() GR_Quips =
 	if (self.gr_spawn_until)
 	{
 		self.gr_spawn_until = self.gr_blast_check = self.gr_laugh_at = 0;
-		GR_Phrase(3);
+		GR_PlayLine(gr_pack_clip);
 		self.gr_spawn_ready = time + 8;
 		return;
 	}
@@ -455,10 +459,14 @@ void() GR_Quips =
 	if (!GR_GibsInView()) return;
 	self.gr_laugh_at = 0;
 
-	if (self.gr_last_phrase == 1 || self.gr_last_phrase == 2)
-		self.gr_last_joke = self.gr_last_phrase;
-	self.gr_last_joke = GR_PickVoice(2, self.gr_last_joke);
-	GR_Phrase(self.gr_last_joke);
+	if (gr_gibs_clip && gr_overflow_clip)
+		self.gr_last_joke = GR_PickVoice(2, self.gr_last_joke);
+	else if (gr_gibs_clip)
+		self.gr_last_joke = 1;
+	else
+		self.gr_last_joke = 2;
+	if (self.gr_last_joke == 1) GR_PlayLine(gr_gibs_clip);
+	else GR_PlayLine(gr_overflow_clip);
 	self.gr_blast_ready = time + 6;
 };
 
@@ -581,7 +589,13 @@ void() GR_ReturnVoice =
 	if (!self.gr_muted && random() < 0.4)
 	{
 		sound(self, CHAN_VOICE, "misc/null.wav", 1, ATTN_NONE);
-		GR_Phrase(GR_PickVoice(4, self.gr_last_phrase));
+		n = GR_PickVoice(4, self.gr_last_return_call);
+		self.gr_last_return_call = n;
+		if (n == 1) clip = "rush/cantstop.wav";
+		else if (n == 2) clip = "rush/devil.wav";
+		else if (n == 3) clip = "rush/backhell.wav";
+		else clip = "rush/denied.wav";
+		GR_PlayLine(clip);
 		return;
 	}
 

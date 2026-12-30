@@ -1,4 +1,4 @@
-GIB RUSH  0.9.5
+GIB RUSH  0.9.7
 A single-player Quake mod by Jason Brownlee
 
 One rocket launcher. Unlimited ammo. Up to six monsters where Quake
@@ -78,16 +78,10 @@ Six kills in four seconds can trigger one of five laughs, even across
 several rockets. After a fight you may hear heavy breathing. During
 quiet stretches you may hear a breath or sigh.
 
-Quips are voice-only. You may hear "Back from hell!" if a map opens
-with 100 or more extras or a pack of at least three heavy monsters.
-During play, four arrivals in six seconds or two heavy arrivals in
-four seconds can trigger the same call. Ogres, Death Knights, Fiends,
-Vores and Shamblers count as heavy.
-
-If at least 12 gib pieces appear to be in view after six kills in four
-seconds, you may hear "Can't be stopped!" or "The Devil's right hand!"
-instead of a laugh. Quips wait for a gap and expire if the announcer
-stays busy. Respawns get a scream or a spoken line.
+Kill six monsters in four seconds with at least 12 gib pieces in view
+and you may hear "Ludicrous gibs!" or "Packet overflow!" instead of
+a laugh. The two quips alternate and wait for a gap in the awards.
+They play as voice only. Respawns have their own screams and lines.
 
 Gibs last up to three minutes. The game keeps up to 256 pieces and
 creates at most 28 per frame. Older pieces make way for new ones.
@@ -114,7 +108,7 @@ next map. To apply them now, type "restart" in the console.
 This resets your progress on the current map.
 
     impulse 200    Show counts, pack sizes, records and debris stats
-    impulse 207    Toggle the announcer and spoken quips
+    impulse 207    Toggle the announcer and combat quips
     impulse 208    Toggle the red Bloodlust tint
 
 Both toggles apply immediately and last for this map. Muting the

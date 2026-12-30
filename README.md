@@ -30,7 +30,9 @@ Each multikill adds **one** to the streak and restarts the three-second clock. A
 | 10 | Godlike |
 | 15 | Immortal |
 
-The announcer calls out big hits and streaks when there's room between sounds. Only the last four ranks get a short center banner. Quips are voice-only. Use `impulse 200` in the console to see your best rocket, longest streak and map statistics.
+The announcer calls out big hits and streaks when there's room between sounds. Only the last four ranks get a short center banner. Use `impulse 200` in the console to see your best rocket, longest streak and map statistics.
+
+Kill six monsters in four seconds with at least 12 gib pieces in view and you might hear **“Ludicrous gibs!”** or **“Packet overflow!”** instead of a laugh. The two voice-only quips alternate when the announcer is free. Respawns have their own recordings.
 
 ## Tune the crowd
 
@@ -50,6 +52,16 @@ make play        # Play fullscreen by default
 make snapshot    # Zip the source project
 make clean       # Remove build/ and dist/
 ```
+
+The build detects optional recordings in `sound/rush/` individually. Use mono 16-bit PCM WAV files at 44.1 kHz, up to 2.3 seconds each.
+
+| File | Event |
+| --- | --- |
+| `holyshit.wav` | Optional pack arrival line (not included) |
+| `ludicrous.wav` | “Ludicrous gibs!” after a burst of kills |
+| `overflow.wav` | “Packet overflow!” for the same event |
+
+Missing lines stay silent. The mod never substitutes a respawn clip or prints the quip as text.
 
 To release, set `VERSION` in [Makefile](Makefile), run `make dist`, then commit and push. [Create a release](https://github.com/Jason2Brownlee/GibRush/releases/new) tagged `v<VERSION>` and attach `dist/gibrush-<VERSION>.zip`.
 

@@ -1,4 +1,4 @@
-VERSION   = 0.9.5
+VERSION   = 0.9.7
 QUAKE_DIR ?= $(HOME)/Games/Quake
 ifeq ($(shell uname),Darwin)
 QUAKE     ?= $(QUAKE_DIR)/QuakeSpasm-SDL2.app
@@ -14,13 +14,18 @@ PLAY_MODE ?= fullscreen
 
 -include local.mk
 
+# Only precache optional voice lines supplied with this build.
+QUIP_FLAGS = $(if $(wildcard sound/rush/holyshit.wav),-DGR_HOLYSHIT=1) \
+             $(if $(wildcard sound/rush/ludicrous.wav),-DGR_LUDICROUS=1) \
+             $(if $(wildcard sound/rush/overflow.wav),-DGR_OVERFLOW=1)
+
 .PHONY: build compiler install run play stage release dist snapshot clean
 
 build:
 	mkdir -p build/sound/rush
 	cp sound/rush/*.wav build/sound/rush/
 	rm -f build/progs.dat
-	cd src && "$(QCC)" -o ../build/progs.dat
+	cd src && "$(QCC)" $(QUIP_FLAGS) -o ../build/progs.dat
 	test -s build/progs.dat
 
 # Build FTEQCC locally if it isn't on PATH and QCC wasn't set.
