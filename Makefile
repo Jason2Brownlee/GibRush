@@ -1,4 +1,4 @@
-VERSION   = 0.9.7
+VERSION   = 0.9.8
 QUAKE_DIR ?= $(HOME)/Games/Quake
 ifeq ($(shell uname),Darwin)
 QUAKE     ?= $(QUAKE_DIR)/QuakeSpasm-SDL2.app
@@ -15,7 +15,7 @@ PLAY_MODE ?= fullscreen
 -include local.mk
 
 # Only precache optional voice lines supplied with this build.
-QUIP_FLAGS = $(if $(wildcard sound/rush/holyshit.wav),-DGR_HOLYSHIT=1) \
+QUIP_FLAGS = $(if $(wildcard sound/rush/holycrap.wav),-DGR_HOLYCRAP=1) \
              $(if $(wildcard sound/rush/ludicrous.wav),-DGR_LUDICROUS=1) \
              $(if $(wildcard sound/rush/overflow.wav),-DGR_OVERFLOW=1)
 

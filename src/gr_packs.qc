@@ -123,18 +123,22 @@ float(entity monster) GR_Heavy =
 
 // A relay and a teleporter can both announce the same original. Count
 // each monster once, including mixed groups and successful wave arrivals.
-.float gr_noticed, gr_arrival1, gr_arrival2, gr_arrival3, gr_last_heavy;
+.float gr_noticed, gr_arrival1, gr_arrival2, gr_arrival3;
+.float gr_heavy1, gr_heavy2;
 void(entity p, entity monster) GR_NoticeArrival =
 {
 	local float crowd;
 	if (monster.gr_noticed || gr_packs_pending) return;
 	monster.gr_noticed = TRUE;
+	// Include this arrival. Four walkers in six seconds or three
+	// heavy walkers in four seconds qualify, even in a mixed pack.
 	crowd = p.gr_arrival3 && time <= p.gr_arrival3 + 6;
 	if (GR_Heavy(monster))
 	{
-		if (p.gr_last_heavy && time <= p.gr_last_heavy + 4)
+		if (p.gr_heavy2 && time <= p.gr_heavy2 + 4)
 			crowd = TRUE;
-		p.gr_last_heavy = time;
+		p.gr_heavy2 = p.gr_heavy1;
+		p.gr_heavy1 = time;
 	}
 	if (crowd) GR_SpawnQuip(p);
 	p.gr_arrival3 = p.gr_arrival2;

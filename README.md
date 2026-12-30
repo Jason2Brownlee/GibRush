@@ -38,6 +38,8 @@ Kill six monsters in four seconds with at least 12 gib pieces in view and you mi
 
 Start with the defaults. Quake's skill setting determines which monsters start on the map. Gib Rush adds packs of walkers where there's room. Kill 12 eligible walkers and up to four reinforcements can teleport in.
 
+When four walkers arrive in six seconds, or three heavy monsters like Fiends or Shamblers arrive in four, you may hear **“Holy crap!”** The announcer saves it for a gap between calls.
+
 To cap packs at four on the next map, type `impulse 204` in the console. Use `impulse 201` for the original monster population without reinforcements. See the [player guide](readme.txt) for all settings, awards and respawn rules.
 
 <details>
@@ -57,7 +59,7 @@ The build detects optional recordings in `sound/rush/` individually. Use mono 16
 
 | File | Event |
 | --- | --- |
-| `holyshit.wav` | Optional pack arrival line (not included) |
+| `holycrap.wav` | “Holy crap!” for a large group or a heavy pack |
 | `ludicrous.wav` | “Ludicrous gibs!” after a burst of kills |
 | `overflow.wav` | “Packet overflow!” for the same event |
 

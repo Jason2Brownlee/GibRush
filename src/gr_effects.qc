@@ -127,8 +127,8 @@ void(float now) GR_Heartbeat =
 string gr_pack_clip, gr_gibs_clip, gr_overflow_clip;
 void() GR_PrecacheVoice =
 {
-#ifdef GR_HOLYSHIT
-	gr_pack_clip = precache_sound("rush/holyshit.wav");
+#ifdef GR_HOLYCRAP
+	gr_pack_clip = precache_sound("rush/holycrap.wav");
 #endif
 #ifdef GR_LUDICROUS
 	gr_gibs_clip = precache_sound("rush/ludicrous.wav");

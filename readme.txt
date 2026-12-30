@@ -1,4 +1,4 @@
-GIB RUSH  0.9.7
+GIB RUSH  0.9.8
 A single-player Quake mod by Jason Brownlee
 
 One rocket launcher. Unlimited ammo. Up to six monsters where Quake
@@ -82,6 +82,12 @@ Kill six monsters in four seconds with at least 12 gib pieces in view
 and you may hear "Ludicrous gibs!" or "Packet overflow!" instead of
 a laugh. The two quips alternate and wait for a gap in the awards.
 They play as voice only. Respawns have their own screams and lines.
+
+You may hear "Holy crap!" when four walkers arrive in six seconds
+or three heavy monsters arrive in four seconds. Fiends, Shamblers,
+Vores, Death Knights and Ogres all count as heavy. A map opening with
+100 or more extras or a pack of three or more heavy monsters can also
+trigger the line. It plays at most once every eight seconds.
 
 Gibs last up to three minutes. The game keeps up to 256 pieces and
 creates at most 28 per frame. Older pieces make way for new ones.
