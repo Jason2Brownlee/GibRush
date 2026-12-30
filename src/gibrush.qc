@@ -24,7 +24,7 @@ float GR_GIB_COPIES = 2;        // 3 standard calls x 2 = 6 loose pieces
 float GR_GIB_LIFE = 180;        // seconds of game time, space permitting
 float GR_GIB_SPREAD = 380;      // horizontal speed, per axis
 
-float gr_extras, gr_returns, gr_map_pack;
+float gr_extras, gr_returns, gr_map_pack, gr_heavy_entry;
 float gr_normal, gr_triggered, gr_recycled;
 .float gr_report_pending;
 .float gr_best, gr_longest;
@@ -77,9 +77,10 @@ void(entity p, string line) GR_Quip =
 
 void(entity p) GR_SpawnQuip =
 {
-	if (time < p.gr_spawn_ready || time < p.gr_quip_until) return;
+	// A new pack takes precedence over a joke about the last blast.
+	if (time < p.gr_spawn_ready || p.deadflag || p.health <= 0) return;
 	GR_Quip(p, "Holy shit!");
-	p.gr_spawn_ready = time + 20;
+	p.gr_spawn_ready = time + 8;
 };
 
 void() GR_Progress =
@@ -178,7 +179,7 @@ void() GR_EntryReport =
 	else
 		centerprint(self, "No monsters on this map");
 	GR_ReportPopulation();
-	if (gr_extras >= 100) GR_SpawnQuip(self);
+	if (gr_extras >= 100 || gr_heavy_entry) GR_SpawnQuip(self);
 };
 
 // FIFO of non-solid heads and chunks. Never borrow .chain, which belongs

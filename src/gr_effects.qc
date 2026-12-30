@@ -19,6 +19,7 @@ float GR_FADE = 12;       // tint units per second
 .float gr_no_tint, gr_heat, gr_hold, gr_shade, gr_tint_at;
 .entity gr_lethal_rocket;
 .float gr_gibs;
+.float gr_blast_check, gr_blast_expire, gr_last_joke, gr_award_until;
 
 // Channels 5 and 6 leave the player voice and award calls free.
 float GR_HEART = 5;
@@ -281,12 +282,21 @@ void(entity p, float now) GR_RecordKill =
 		return;
 
 	GR_Stress(p, now, 2);
-	if (p.gr_kill5 > 0 && p.gr_kill5 >= now &&
-	    !p.gr_laugh_at && now >= p.gr_laugh_ready)
+	if (p.gr_kill5 > 0 && p.gr_kill5 >= now)
 	{
-		if (!GR_Priority(p.gr_pending, p.gr_pending_chain))
-			p.gr_pending = 0;
-		p.gr_laugh_at = now + GR_REACTION_DELAY;
+		// Defer the view check until the deaths have actually thrown
+		// their gibs and the rocket has been graded. Coalesce splash kills.
+		if (now >= p.gr_blast_ready)
+		{
+			if (!p.gr_blast_check) p.gr_blast_check = now + GR_REACTION_DELAY;
+			p.gr_blast_expire = now + 4;
+		}
+		if (!p.gr_laugh_at && now >= p.gr_laugh_ready)
+		{
+			if (!GR_Priority(p.gr_pending, p.gr_pending_chain))
+				p.gr_pending = 0;
+			p.gr_laugh_at = now + GR_REACTION_DELAY;
+		}
 	}
 	p.gr_kill5 = p.gr_kill4;
 	p.gr_kill4 = p.gr_kill3;
@@ -299,6 +309,7 @@ void(entity p, float now) GR_RecordKill =
 void() GR_PauseStreak =
 {
 	self.gr_paused_at = time;
+	self.gr_blast_check = self.gr_award_until = self.gr_quip_until = 0;
 	if (time > self.gr_chain_until) self.gr_chain = 0;
 	if (self.gr_beat_at > time)
 		sound(self, GR_HEART, "misc/null.wav", 1, ATTN_NONE);
@@ -354,11 +365,22 @@ void() GR_ToggleTint =
 		bprint("Bloodlust tint on\n");
 };
 
+// Both the center banner and the spoken award take precedence. Leave
+// spawn warnings alone when a rocket lands just as a pack arrives.
+void(entity p, float duration) GR_AwardBusy =
+{
+	if (time + duration > p.gr_award_until)
+		p.gr_award_until = time + duration;
+	if (p.gr_quip && p.gr_quip != "Holy shit!")
+		p.gr_quip_until = 0;
+};
+
 void(entity p, float n, float record) GR_Banner =
 {
 	local string mark;
 	if (!p.netname)
 		return;
+	GR_AwardBusy(p, cvar("scr_centertime"));
 	mark = "   Best ";
 	if (record) mark = "   NEW BEST ";
 	if (p.gr_chain > 1 && record)
@@ -369,17 +391,71 @@ void(entity p, float n, float record) GR_Banner =
 		centerprint(p, GR_Title(n), "\n", ftos(n), " gibs", mark, ftos(p.gr_best));
 };
 
-// The overflow joke refers to the per-frame debris cap, not a net error.
-void(entity p, float n) GR_BlastQuip =
+// Pick from 1..count, skipping the previous choice without rerolling.
+float(float count, float last) GR_PickVoice =
 {
-	if (time < p.gr_blast_ready || time < p.gr_quip_until) return;
-	if (p.gr_chain >= 3 && gr_frame == framecount && gr_burst >= GR_BURST_LIMIT)
-		GR_Quip(p, "Packet overflow, bitch!");
-	else if (n >= 8)
-		GR_Quip(p, "Ludicrous gibs!");
-	else
+	local float n;
+	if (last) count = count - 1;
+	n = 1 + floor(random() * count);
+	if (n > count) n = count;
+	if (last && n >= last) n = n + 1;
+	return n;
+};
+
+// Approximate the view on the server. Only walk the bounded debris FIFO
+// after a kill burst, never in the damage loop or on every render frame.
+// A full queue behind a door or down the previous corridor does not count.
+float() GR_GibsInView =
+{
+	local entity piece;
+	local vector eye, delta;
+	local float depth, seen;
+
+	if (gr_live < 12) return FALSE;
+	eye = self.origin + self.view_ofs;
+	makevectors(self.v_angle);
+	piece = gr_oldest;
+	seen = 0;
+	while (piece)
+	{
+		delta = piece.origin - eye;
+		depth = delta * v_forward;
+		if (depth > 0 && depth <= 1024 && fabs(delta * v_right) <= depth &&
+		    fabs(delta * v_up) <= depth * 0.75)
+		{
+			traceline(eye, piece.origin, TRUE, self);
+			if (!trace_startsolid && trace_fraction == 1)
+			{
+				seen = seen + 1;
+				if (seen >= 12) return TRUE;
+			}
+		}
+		piece = piece.gr_after;
+	}
+	return FALSE;
+};
+
+// Give the burst a short chance to outlast a queued or playing call.
+// A laugh can play alongside the text. No streak or single-rocket minimum.
+void() GR_BlastQuip =
+{
+	if (!self.gr_blast_check || time < self.gr_blast_check) return;
+	if (time > self.gr_blast_expire)
+	{
+		self.gr_blast_check = 0;
 		return;
-	p.gr_blast_ready = time + 10;
+	}
+	if (self.gr_pending || time < self.gr_award_until || time < self.gr_quip_until)
+		return;
+	self.gr_blast_check = 0;
+	if (!GR_GibsInView()) return;
+
+	self.gr_last_joke = GR_PickVoice(2, self.gr_last_joke);
+	if (self.gr_last_joke == 1)
+		GR_Quip(self, "Ludicrous gibs!");
+	else
+		GR_Quip(self, "Packet overflow, bitch!");
+	self.gr_blast_ready = time + 6;
 };
 
 // One entry per rocket, after both direct and splash damage. Score before
@@ -405,7 +481,6 @@ void(entity rocket) GR_GradeBlast =
 	if (p.gr_chain > p.gr_longest)
 		p.gr_longest = p.gr_chain;
 	GR_Banner(p, n, record);
-	GR_BlastQuip(p, n);
 	// QuakeSpasm clears notifications when it logs a centerprint.
 	p.gr_progress_at = 0;
 	if (!p.gr_no_tint)
@@ -437,17 +512,6 @@ void(entity rocket) GR_GradeBlast =
 	p.gr_call_at = time + GR_REACTION_DELAY;
 	p.gr_voice_until = time + 1.30;
 	if (priority) p.gr_voice_until = time + GR_CHAIN_WINDOW;
-};
-
-// Pick from 1..count, skipping the previous choice without rerolling.
-float(float count, float last) GR_PickVoice =
-{
-	local float n;
-	if (last) count = count - 1;
-	n = 1 + floor(random() * count);
-	if (n > count) n = count;
-	if (last && n >= last) n = n + 1;
-	return n;
 };
 
 // Both reactions use the player's normal voice channel. A pain grunt or
@@ -495,6 +559,7 @@ void() GR_Speak =
 	if (time < self.gr_call_at || time < self.gr_call_ready)
 		return;
 	sound(self, GR_ANNOUNCER, GR_Award(self.gr_pending, self.gr_pending_chain), 1, ATTN_NONE);
+	GR_AwardBusy(self, GR_CALL_GAP);
 	self.gr_call_ready = time + GR_CALL_GAP;
 	self.gr_duck_until = time + 1.35;
 	self.gr_pending = 0;
@@ -586,6 +651,7 @@ void() GR_EffectsFrame =
 	}
 	GR_Fade();
 	GR_Speak();
+	GR_BlastQuip();
 	GR_PlayerLaugh();
 	GR_Heartbeat(time);
 	GR_IdleBreath();
