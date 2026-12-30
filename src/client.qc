@@ -982,7 +982,7 @@ void() PlayerPreThink =
 	if (time < self.pausetime)
 		self.velocity = '0 0 0';
 
-	if(time > self.attack_finished && self.currentammo == 0 && self.weapon != IT_AXE)
+	if (!GR_Active() && time > self.attack_finished && self.currentammo == 0 && self.weapon != IT_AXE)
 	{
 		self.weapon = W_BestWeapon ();
 		W_SetCurrentAmmo ();
@@ -1159,6 +1159,8 @@ void() PlayerPostThink =
 
 	if (self.view_ofs == '0 0 0')
 		return;		// intermission or finale
+	if (GR_Active())
+		self.currentammo = GR_KillPercent();
 	if (self.deadflag)
 		return;
 		

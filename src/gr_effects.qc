@@ -103,10 +103,20 @@ void() GR_PrecacheVoice =
 	precache_sound("rush/lust.wav");
 	precache_sound("rush/rampage.wav");
 	precache_sound("rush/unstoppable.wav");
+	precache_sound("rush/carnage.wav");
+	precache_sound("rush/obliterate.wav");
+	precache_sound("rush/armageddon.wav");
+	precache_sound("rush/domination.wav");
+	precache_sound("rush/relentless.wav");
+	precache_sound("rush/godlike.wav");
+	precache_sound("rush/immortal.wav");
 };
 
 string(float n) GR_Title =
 {
+	if (n >= 15) return "ARMAGEDDON!";
+	if (n >= 12) return "OBLITERATION!";
+	if (n >= 10) return "CARNAGE!";
 	if (n >= 8) return "GIB RUSH!";
 	if (n == 7) return "ANNIHILATION!";
 	if (n == 6) return "BLOODBATH!";
@@ -117,14 +127,48 @@ string(float n) GR_Title =
 
 string(float streak) GR_Rank =
 {
+	if (streak >= 15) return "IMMORTAL";
+	if (streak >= 10) return "GODLIKE";
+	if (streak >= 7) return "RELENTLESS";
+	if (streak >= 5) return "DOMINATION";
 	if (streak >= 4) return "UNSTOPPABLE";
 	if (streak == 3) return "RAMPAGE";
 	return "BLOODLUST";
 };
 
+// Ranks persist on screen. Speak each milestone only on its exact hit.
+string(float streak) GR_Milestone =
+{
+	if (streak == 5) return "rush/domination.wav";
+	if (streak == 7) return "rush/relentless.wav";
+	if (streak == 10) return "rush/godlike.wav";
+	if (streak == 15) return "rush/immortal.wav";
+	return string_null;
+};
+
+float(float n, float streak) GR_Priority =
+{
+	// Pair the blast and streak tiers. A smaller hit must not displace
+	// a waiting Armageddon or Immortal call.
+	if (streak == 15) return 4;
+	if (streak == 10) return 3;
+	if (streak == 7) return 2;
+	if (streak == 5) return 1;
+	if (n >= 15) return 4;
+	if (n >= 12) return 3;
+	if (n >= 10) return 2;
+	return 0;
+};
+
 string(float n, float streak) GR_Award =
 {
+	local string milestone;
 	if (n < 3) return string_null;
+	milestone = GR_Milestone(streak);
+	if (milestone) return milestone;
+	if (n >= 15) return "rush/armageddon.wav";
+	if (n >= 12) return "rush/obliterate.wav";
+	if (n >= 10) return "rush/carnage.wav";
 	// Give streak milestones a turn, then go back to individual hits.
 	if (streak == 2) return "rush/lust.wav";
 	if (streak == 3) return "rush/rampage.wav";
@@ -194,7 +238,8 @@ void(entity p, float now) GR_RecordKill =
 	if (p.gr_kill5 > 0 && p.gr_kill5 >= now &&
 	    !p.gr_laugh_at && now >= p.gr_laugh_ready)
 	{
-		p.gr_pending = 0;
+		if (!GR_Priority(p.gr_pending, p.gr_pending_chain))
+			p.gr_pending = 0;
 		p.gr_laugh_at = now + GR_REACTION_DELAY;
 	}
 	p.gr_kill5 = p.gr_kill4;
@@ -261,7 +306,7 @@ void(entity p, float n, float record) GR_Banner =
 void(entity rocket) GR_GradeBlast =
 {
 	local entity p;
-	local float n, record;
+	local float n, record, streak, priority;
 
 	p = rocket.owner;
 	n = rocket.gr_gibs;
@@ -288,21 +333,26 @@ void(entity rocket) GR_GradeBlast =
 		p.gr_tint_at = 0;
 	}
 
-	// If the voice channel is free, the shot that earns the laugh can
-	// still get its award first. Later hits cannot keep delaying the laugh.
-	if (p.gr_laugh_at && (time < p.gr_call_ready ||
+	if (p.gr_muted) return;
+	streak = p.gr_chain;
+	// A record normally gets its own title. Keep a rare streak call
+	// if the new best is still below the first big blast award.
+	if (record && (n >= 10 || !GR_Milestone(streak))) streak = 0;
+	priority = GR_Priority(n, streak);
+
+	// One slot only. A major call can wait out a laugh, and a newer
+	// milestone can replace it. Ordinary hits still expire quickly.
+	if (p.gr_pending && time <= p.gr_voice_until &&
+	    GR_Priority(p.gr_pending, p.gr_pending_chain) > priority)
+		return;
+	if (!priority && p.gr_laugh_at && (time < p.gr_call_ready ||
 	    time + GR_REACTION_DELAY > p.gr_laugh_at))
 		return;
-
-	// Keep just the latest eligible hit while another phrase is playing.
-	// Never play a stale award after the fight. Records get their own title.
-	if (p.gr_muted)
-		return;
 	p.gr_pending = n;
-	p.gr_pending_chain = p.gr_chain;
-	if (record) p.gr_pending_chain = 0;
+	p.gr_pending_chain = streak;
 	p.gr_call_at = time + GR_REACTION_DELAY;
 	p.gr_voice_until = time + 1.30;
+	if (priority) p.gr_voice_until = time + GR_CHAIN_WINDOW;
 };
 
 // Both reactions use the player's normal voice channel. A pain grunt or
@@ -319,6 +369,8 @@ void() GR_PlayerLaugh =
 	if (time < self.gr_laugh_at || time < self.gr_call_ready)
 		return;
 
+	if (self.gr_pending && GR_Priority(self.gr_pending, self.gr_pending_chain))
+		return;
 	self.gr_pending = self.gr_laugh_at = 0;
 	if (self.gr_alt_laugh)
 	{

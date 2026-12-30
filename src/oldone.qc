@@ -112,7 +112,13 @@ void() finale_1 =
 	local entity	timer;
 
 	intermission_exittime = time + 10000000;	// never allow exit
-	if (GR_Active()) GR_Tint(0);
+	if (GR_Active())
+	{
+		// Shub counts toward the map total but has no FL_MONSTER flag.
+		killed_monsters = killed_monsters + 1;
+		WriteByte(MSG_ALL, SVC_KILLEDMONSTER);
+		GR_Tint(0);
+	}
 	intermission_running = 1;
 
 	// find the intermission spot

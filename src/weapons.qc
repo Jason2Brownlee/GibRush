@@ -814,7 +814,10 @@ void() W_SetCurrentAmmo =
 	}
 	else if (self.weapon == IT_ROCKET_LAUNCHER)
 	{
-		self.currentammo = self.ammo_rockets;
+		if (GR_Active())
+			self.currentammo = GR_KillPercent();
+		else
+			self.currentammo = self.ammo_rockets;
 		self.weaponmodel = "progs/v_rock2.mdl";
 		self.weaponframe = 0;
 		self.items = self.items | IT_ROCKETS;
@@ -857,6 +860,8 @@ float() W_BestWeapon =
 
 float() W_CheckNoAmmo =
 {
+	// In solo play a zero on the HUD means zero percent killed.
+	if (GR_Active()) return TRUE;
 	if (self.currentammo > 0)
 		return TRUE;
 

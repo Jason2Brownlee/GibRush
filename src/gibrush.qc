@@ -51,20 +51,25 @@ float() GR_PackSize =
 	return n;
 };
 
-// Keep the HUD and ammo in sync. Single-player is rockets only.
+// Single-player uses the large HUD ammo number for level progress.
+// The actual rocket reserve stays full. Only count successful spawns.
+float() GR_KillPercent =
+{
+	if (total_monsters <= 0) return 0;
+	if (killed_monsters >= total_monsters) return 100;
+	return floor(100 * killed_monsters / total_monsters);
+};
+
 void() GR_SpendRocket =
 {
-	if (GR_Active())
-		self.ammo_rockets = 100;
-	else
-		self.ammo_rockets = self.ammo_rockets - 1;
+	if (GR_Active()) return;
+	self.ammo_rockets = self.ammo_rockets - 1;
 	self.currentammo = self.ammo_rockets;
 };
 
 void() GR_Loadout =
 {
-	// Preserve keys, armor, suit, runes and powers. A weapon pickup can
-	// still fire map targets, but cannot leave a selectable second gun.
+	// Preserve keys, armor, suit, runes and powers across loadout changes.
 	self.items = self.items - (self.items & (IT_AXE | IT_SHOTGUN |
 		IT_SUPER_SHOTGUN | IT_NAILGUN | IT_SUPER_NAILGUN |
 		IT_GRENADE_LAUNCHER | IT_LIGHTNING));
@@ -120,7 +125,7 @@ void() GR_EntryReport =
 	self.gr_report_pending = FALSE;
 	if (gr_normal > 0)
 		centerprint(self, ftos(total_monsters), " monsters (", ftos(GR_Percent()),
-			"% of normal)\n+", ftos(gr_extras), " extra so far");
+			"% of normal)\n+", ftos(gr_extras), " extra so far\nRocket counter = % killed");
 	else
 		centerprint(self, "No monsters on this map");
 	GR_ReportPopulation();
@@ -265,6 +270,13 @@ void() GR_Head =
 // The engine retains temp1 across map changes and restart in this session.
 void() GR_Status =
 {
+	if (total_monsters > 0)
+	{
+		centerprint(self, "Kills  ", ftos(killed_monsters), " / ",
+			ftos(total_monsters), "  (", ftos(GR_KillPercent()), "%)");
+		bprint("Killed ", ftos(killed_monsters), " of ", ftos(total_monsters),
+			" monsters (", ftos(GR_KillPercent()), "%)\n");
+	}
 	bprint("Pack size this map ");
 	bprint(ftos(gr_map_pack));
 	bprint(" | next map ");

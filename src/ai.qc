@@ -413,6 +413,12 @@ float() FindTarget =
 		}
 	}
 	
+	// A sight relay must not alert a new monster to a dead player.
+	if (self.enemy.gr_return_at)
+	{
+		self.enemy = world;
+		return FALSE;
+	}
 	FoundTarget ();
 
 	return TRUE;
@@ -684,6 +690,17 @@ void(float dist) ai_run =
 // see if the enemy is dead
 	if (self.enemy.health <= 0)
 	{
+		// Only a solo player awaiting rebirth has this timer. Keep the
+		// existing chase without aiming new attacks at the bouncing head.
+		// If an infight just ended, remember its original player target.
+		if (!self.enemy.gr_return_at && self.oldenemy.gr_return_at)
+			self.enemy = self.oldenemy;
+		if (self.enemy.gr_return_at)
+		{
+			self.goalentity = self.enemy;
+			enemy_vis = FALSE; // CheckForCharge runs after ai_run
+			return;
+		}
 		self.enemy = world;
 	// FIXME: look all around for other targets
 		if (self.oldenemy.health > 0)

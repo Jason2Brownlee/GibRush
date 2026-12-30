@@ -337,6 +337,40 @@ WEAPONS
 ===============================================================================
 */
 
+// Some weapons and ammo boxes open doors or start ambushes. Retain
+// only their one-shot touch volume, including the original floor drop.
+void() GR_PickupTrigger =
+{
+	if (other.classname != "player" || other.health <= 0)
+		return;
+	self.touch = SUB_Null;
+	self.solid = SOLID_NOT;
+	self.think = SUB_Remove;
+	self.nextthink = time + 0.1;
+	activator = other;
+	SUB_UseTargets();
+};
+
+float(float ammo) GR_SkipPickup =
+{
+	if (!GR_Active())
+		return FALSE;
+	if (!self.target && !self.killtarget && !self.message)
+	{
+		remove(self);
+		return TRUE;
+	}
+
+	self.classname = "gr_pickup_trigger";
+	self.touch = GR_PickupTrigger;
+	if (ammo)
+		setsize(self, '0 0 0', '32 32 56');
+	else
+		setsize(self, '-16 -16 0', '16 16 56');
+	StartItem();
+	return TRUE;
+};
+
 void() bound_other_ammo =
 {
 	if (other.ammo_shells > 100)
@@ -510,6 +544,7 @@ void() weapon_touch =
 
 void() weapon_supershotgun =
 {
+	if (GR_SkipPickup(FALSE)) return;
 	precache_model ("progs/g_shot.mdl");
 	setmodel (self, "progs/g_shot.mdl");
 	self.weapon = IT_SUPER_SHOTGUN;
@@ -524,6 +559,7 @@ void() weapon_supershotgun =
 
 void() weapon_nailgun =
 {
+	if (GR_SkipPickup(FALSE)) return;
 	precache_model ("progs/g_nail.mdl");
 	setmodel (self, "progs/g_nail.mdl");
 	self.weapon = IT_NAILGUN;
@@ -538,6 +574,7 @@ void() weapon_nailgun =
 
 void() weapon_supernailgun =
 {
+	if (GR_SkipPickup(FALSE)) return;
 	precache_model ("progs/g_nail2.mdl");
 	setmodel (self, "progs/g_nail2.mdl");
 	self.weapon = IT_SUPER_NAILGUN;
@@ -552,6 +589,7 @@ void() weapon_supernailgun =
 
 void() weapon_grenadelauncher =
 {
+	if (GR_SkipPickup(FALSE)) return;
 	precache_model ("progs/g_rock.mdl");
 	setmodel (self, "progs/g_rock.mdl");
 	self.weapon = 3;
@@ -566,6 +604,7 @@ void() weapon_grenadelauncher =
 
 void() weapon_rocketlauncher =
 {
+	if (GR_SkipPickup(FALSE)) return;
 	precache_model ("progs/g_rock2.mdl");
 	setmodel (self, "progs/g_rock2.mdl");
 	self.weapon = 3;
@@ -581,6 +620,7 @@ void() weapon_rocketlauncher =
 
 void() weapon_lightning =
 {
+	if (GR_SkipPickup(FALSE)) return;
 	precache_model ("progs/g_light.mdl");
 	setmodel (self, "progs/g_light.mdl");
 	self.weapon = 3;
@@ -695,6 +735,7 @@ float WEAPON_BIG2 = 1;
 
 void() item_shells =
 {
+	if (GR_SkipPickup(TRUE)) return;
 	self.touch = ammo_touch;
 
 	if (self.spawnflags & WEAPON_BIG2)
@@ -720,6 +761,7 @@ void() item_shells =
 
 void() item_spikes =
 {
+	if (GR_SkipPickup(TRUE)) return;
 	self.touch = ammo_touch;
 
 	if (self.spawnflags & WEAPON_BIG2)
@@ -745,6 +787,7 @@ void() item_spikes =
 
 void() item_rockets =
 {
+	if (GR_SkipPickup(TRUE)) return;
 	self.touch = ammo_touch;
 
 	if (self.spawnflags & WEAPON_BIG2)
@@ -771,6 +814,7 @@ void() item_rockets =
 
 void() item_cells =
 {
+	if (GR_SkipPickup(TRUE)) return;
 	self.touch = ammo_touch;
 
 	if (self.spawnflags & WEAPON_BIG2)
@@ -802,6 +846,7 @@ float WEAPON_SPIKES = 4;
 float WEAPON_BIG = 8;
 void() item_weapon =
 {
+	if (GR_SkipPickup(TRUE)) return;
 	self.touch = ammo_touch;
 
 	if (self.spawnflags & WEAPON_SHOTGUN)
@@ -1337,6 +1382,8 @@ DropBackpack
 void() DropBackpack =
 {
 	local entity	item;
+
+	if (GR_Active()) return;
 
 	if (!(self.ammo_shells + self.ammo_nails + self.ammo_rockets + self.ammo_cells))
 		return;	// nothing in it

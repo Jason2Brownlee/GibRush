@@ -198,6 +198,10 @@ void(vector p) boss_missile =
 	local	vector	org, vec, d;
 	local	float	t;
 
+	// Chthon has a separate attack loop. Skip this shot rather than
+	// switching permanently to his idle animation during a solo death.
+	if (self.enemy.gr_return_at) return;
+
 	offang = vectoangles (self.enemy.origin - self.origin);	
 	makevectors (offang);
 
