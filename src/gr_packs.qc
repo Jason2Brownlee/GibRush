@@ -113,6 +113,18 @@ void(entity source) GR_CopyCombat =
 	self.th_die = source.th_die;
 };
 
+// Four arrivals in six seconds covers a full wave or a sudden ambush.
+// Count only successful placements. Entry packs get a single map report.
+.float gr_arrival1, gr_arrival2, gr_arrival3;
+void(entity p) GR_NoticeArrival =
+{
+	if (p.gr_arrival3 && time <= p.gr_arrival3 + 6)
+		GR_SpawnQuip(p);
+	p.gr_arrival3 = p.gr_arrival2;
+	p.gr_arrival2 = p.gr_arrival1;
+	p.gr_arrival1 = time;
+};
+
 void(entity source, float wave) GR_WakeCopy =
 {
 	GR_CopyCombat(source);
@@ -147,6 +159,7 @@ void(entity source, float wave) GR_WakeCopy =
 	self.nextthink = self.nextthink + random() * 0.5;
 	total_monsters = total_monsters + 1;
 	gr_extras = gr_extras + 1;
+	if (!gr_packs_pending) GR_NoticeArrival(gr_player);
 };
 
 // Check the actual landing spot and the next quarter-second of motion.
@@ -436,10 +449,10 @@ void() GR_Footstep =
 		self.gr_steps = self.gr_steps + 1;
 };
 
-void() GR_EndStreak;
+void() GR_PauseStreak;
 void() GR_MarkDeath =
 {
-	GR_EndStreak();
+	GR_PauseStreak();
 	self.gr_fatal = self.origin;
 	self.gr_facing = self.v_angle_y;
 	self.gr_rebuild = TRUE;

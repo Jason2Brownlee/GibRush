@@ -8,14 +8,14 @@ float GR_CHAIN_WINDOW = 3;
 float GR_MAX_TINT = 80;   // Quake uses a 0..255 blend
 float GR_FADE = 12;       // tint units per second
 .float gr_rain_at, gr_laugh_at, gr_laugh_ready;
-.float gr_alt_laugh, gr_last_scream, gr_last_return_call;
+.float gr_last_laugh, gr_last_scream, gr_last_return_call;
 .float gr_idle_at, gr_threat_until;
 // Expiry times for the previous five kills, newest first. The next kill
 // makes six if the oldest one is still in the rolling window.
 .float gr_kill1, gr_kill2, gr_kill3, gr_kill4, gr_kill5;
 .float gr_muted, gr_call_at, gr_call_ready, gr_pending;
 .float gr_pending_chain, gr_voice_until, gr_duck_until;
-.float gr_chain, gr_chain_until;
+.float gr_chain, gr_chain_until, gr_paused_at;
 .float gr_no_tint, gr_heat, gr_hold, gr_shade, gr_tint_at;
 .entity gr_lethal_rocket;
 .float gr_gibs;
@@ -136,6 +136,9 @@ void() GR_PrecacheVoice =
 	precache_sound("rush/sigh.wav");
 	precache_sound("rush/laugh1.wav");
 	precache_sound("rush/laugh2.wav");
+	precache_sound("rush/laugh3.wav");
+	precache_sound("rush/laugh4.wav");
+	precache_sound("rush/laugh5.wav");
 	precache_sound("misc/null.wav");
 	precache_sound("rush/multi.wav");
 	precache_sound("rush/ultra.wav");
@@ -292,18 +295,37 @@ void(entity p, float now) GR_RecordKill =
 	p.gr_kill1 = now + GR_LAUGH_WINDOW;
 };
 
-void() GR_EndStreak =
+// Freeze gameplay timers, but discard queued sounds from the old life.
+void() GR_PauseStreak =
 {
+	self.gr_paused_at = time;
+	if (time > self.gr_chain_until) self.gr_chain = 0;
 	if (self.gr_beat_at > time)
 		sound(self, GR_HEART, "misc/null.wav", 1, ATTN_NONE);
 	if (self.gr_breath_until > time)
 		sound(self, GR_BREATH, "misc/null.wav", 1, ATTN_NONE);
 	self.gr_pulse = self.gr_beat_at = self.gr_winded = self.gr_breath_until = 0;
-	self.gr_kill1 = self.gr_kill2 = self.gr_kill3 = 0;
-	self.gr_kill4 = self.gr_kill5 = 0;
-	self.gr_pending = self.gr_chain = self.gr_heat = self.gr_shade = 0;
+	self.gr_pending = self.gr_shade = self.gr_tint_at = 0;
 	self.gr_rain_at = self.gr_laugh_at = self.gr_duck_until = 0;
 	GR_Tint(0);
+};
+
+// A button press can shorten the wait. Shift deadlines by the actual
+// time spent dead, preserving both the remaining window and tint decay.
+void() GR_ResumeStreak =
+{
+	local float delay;
+	if (!self.gr_paused_at) return;
+	delay = time - self.gr_paused_at;
+	self.gr_paused_at = 0;
+	if (self.gr_chain) self.gr_chain_until = self.gr_chain_until + delay;
+	if (self.gr_heat) self.gr_hold = self.gr_hold + delay;
+	if (self.gr_kill1) self.gr_kill1 = self.gr_kill1 + delay;
+	if (self.gr_kill2) self.gr_kill2 = self.gr_kill2 + delay;
+	if (self.gr_kill3) self.gr_kill3 = self.gr_kill3 + delay;
+	if (self.gr_kill4) self.gr_kill4 = self.gr_kill4 + delay;
+	if (self.gr_kill5) self.gr_kill5 = self.gr_kill5 + delay;
+	self.gr_progress_at = 0;
 };
 
 void() GR_ToggleVoice =
@@ -347,6 +369,19 @@ void(entity p, float n, float record) GR_Banner =
 		centerprint(p, GR_Title(n), "\n", ftos(n), " gibs", mark, ftos(p.gr_best));
 };
 
+// The overflow joke refers to the per-frame debris cap, not a net error.
+void(entity p, float n) GR_BlastQuip =
+{
+	if (time < p.gr_blast_ready || time < p.gr_quip_until) return;
+	if (p.gr_chain >= 3 && gr_frame == framecount && gr_burst >= GR_BURST_LIMIT)
+		GR_Quip(p, "Packet overflow, bitch!");
+	else if (n >= 8)
+		GR_Quip(p, "Ludicrous gibs!");
+	else
+		return;
+	p.gr_blast_ready = time + 10;
+};
+
 // One entry per rocket, after both direct and splash damage. Score before
 // checking voice settings so a quiet, muted or closely spaced hit still counts.
 void(entity rocket) GR_GradeBlast =
@@ -370,6 +405,7 @@ void(entity rocket) GR_GradeBlast =
 	if (p.gr_chain > p.gr_longest)
 		p.gr_longest = p.gr_chain;
 	GR_Banner(p, n, record);
+	GR_BlastQuip(p, n);
 	// QuakeSpasm clears notifications when it logs a centerprint.
 	p.gr_progress_at = 0;
 	if (!p.gr_no_tint)
@@ -403,10 +439,24 @@ void(entity rocket) GR_GradeBlast =
 	if (priority) p.gr_voice_until = time + GR_CHAIN_WINDOW;
 };
 
+// Pick from 1..count, skipping the previous choice without rerolling.
+float(float count, float last) GR_PickVoice =
+{
+	local float n;
+	if (last) count = count - 1;
+	n = 1 + floor(random() * count);
+	if (n > count) n = count;
+	if (last && n >= last) n = n + 1;
+	return n;
+};
+
 // Both reactions use the player's normal voice channel. A pain grunt or
 // death sound can interrupt a laugh. The announcer waits for a clear gap.
 void() GR_PlayerLaugh =
 {
+	local float n, duration;
+	local string clip;
+
 	if (!self.gr_laugh_at)
 		return;
 	if (self.deadflag || self.health <= 0 || time > self.gr_laugh_at + 2.5)
@@ -420,17 +470,15 @@ void() GR_PlayerLaugh =
 	if (self.gr_pending && GR_Priority(self.gr_pending, self.gr_pending_chain))
 		return;
 	self.gr_pending = self.gr_laugh_at = 0;
-	if (self.gr_alt_laugh)
-	{
-		sound(self, CHAN_VOICE, "rush/laugh2.wav", 0.92, ATTN_NORM);
-		self.gr_call_ready = time + 2.85;
-	}
-	else
-	{
-		sound(self, CHAN_VOICE, "rush/laugh1.wav", 0.92, ATTN_NORM);
-		self.gr_call_ready = time + 1.90;
-	}
-	self.gr_alt_laugh = !self.gr_alt_laugh;
+	n = GR_PickVoice(5, self.gr_last_laugh);
+	self.gr_last_laugh = n;
+	if (n == 1)      { clip = "rush/laugh1.wav"; duration = 1.90; }
+	else if (n == 2) { clip = "rush/laugh2.wav"; duration = 2.85; }
+	else if (n == 3) { clip = "rush/laugh3.wav"; duration = 1.62; }
+	else if (n == 4) { clip = "rush/laugh4.wav"; duration = 2.98; }
+	else             { clip = "rush/laugh5.wav"; duration = 2.60; }
+	sound(self, CHAN_VOICE, clip, 0.92, ATTN_NORM);
+	self.gr_call_ready = time + duration;
 	self.gr_laugh_ready = time + GR_LAUGH_GAP;
 	self.gr_duck_until = self.gr_call_ready;
 };
@@ -460,17 +508,6 @@ void() GR_BloodRain =
 	top = self.origin + '0 0 36' + v_forward * 24;
 	for (i = -2; i <= 2; i = i + 1)
 		particle(top + v_right * (i * 10), '0 0 -128', 73, 24);
-};
-
-// Pick from 1..count, skipping the previous choice without rerolling.
-float(float count, float last) GR_PickVoice =
-{
-	local float n;
-	if (last) count = count - 1;
-	n = 1 + floor(random() * count);
-	if (n > count) n = count;
-	if (last && n >= last) n = n + 1;
-	return n;
 };
 
 // Play one reaction per return. Share the cooldown with awards and laughs.

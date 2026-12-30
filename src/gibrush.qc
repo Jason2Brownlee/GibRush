@@ -63,16 +63,42 @@ float() GR_KillPercent =
 // carriage return lets the next print replace only this temporary line.
 // Refresh before the default three-second timeout, even between fights.
 .float gr_progress_at, gr_progress_percent;
+.string gr_quip;
+.float gr_quip_until, gr_blast_ready, gr_spawn_ready;
+
+// Share the notification line so the next percentage refresh keeps the
+// punchline visible. The two cooldowns keep busy rooms from spamming it.
+void(entity p, string line) GR_Quip =
+{
+	p.gr_quip = line;
+	p.gr_quip_until = time + 2.5;
+	p.gr_progress_at = 0;
+};
+
+void(entity p) GR_SpawnQuip =
+{
+	if (time < p.gr_spawn_ready || time < p.gr_quip_until) return;
+	GR_Quip(p, "Holy shit!");
+	p.gr_spawn_ready = time + 20;
+};
 
 void() GR_Progress =
 {
 	local float percent;
 
 	if (total_monsters <= 0) return;
+	if (self.gr_quip && time >= self.gr_quip_until)
+	{
+		self.gr_quip = string_null;
+		self.gr_progress_at = 0;
+	}
 	percent = GR_KillPercent();
 	if (time < self.gr_progress_at && percent == self.gr_progress_percent)
 		return;
-	bprint("Monsters ", ftos(percent), "%\r");
+	if (self.gr_quip)
+		bprint("Monsters ", ftos(percent), "% ", self.gr_quip, "\r");
+	else
+		bprint("Monsters ", ftos(percent), "%\r");
 	self.gr_progress_percent = percent;
 	self.gr_progress_at = time + 2;
 };
@@ -98,6 +124,8 @@ void() GR_Loadout =
 	self.ammo_rockets = 100;
 };
 
+void() GR_ResumeStreak;
+
 // No restart, no new map entities. Reuse Quake's normal player initialization.
 // Carry unspent keys. GR_Loadout supplies the launcher on every return.
 void() GR_Respawn =
@@ -113,6 +141,8 @@ void() GR_Respawn =
 	self.dmg_take = self.dmg_save = 0;
 	self.button0 = self.button1 = self.button2 = self.impulse = 0;
 	self.gr_return_at = 0;
+	// A return telefrag can score a kill during PutClientInServer.
+	GR_ResumeStreak();
 	PutClientInServer();
 	self.gr_safe_until = time + GR_SPAWN_GRACE;
 	self.attack_finished = time + 0.3;
@@ -148,6 +178,7 @@ void() GR_EntryReport =
 	else
 		centerprint(self, "No monsters on this map");
 	GR_ReportPopulation();
+	if (gr_extras >= 100) GR_SpawnQuip(self);
 };
 
 // FIFO of non-solid heads and chunks. Never borrow .chain, which belongs
