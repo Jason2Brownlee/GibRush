@@ -27,17 +27,6 @@ make snapshot    # Zip the source project
 make clean       # Remove build/ and dist/
 ```
 
-The build detects optional recordings in `sound/rush/` individually. Use mono 16-bit PCM WAV files at 44.1 kHz, up to 2.3 seconds each (2.8 seconds for `capitalg.wav`).
-
-| File | Event |
-| --- | --- |
-| `holycrap.wav` | “Holy crap!” for a large group or a heavy pack |
-| `ludicrous.wav` | “Ludicrous gibs!” after a burst of kills |
-| `overflow.wav` | “Packet overflow!” for the same event |
-| `capitalg.wav` | “It’s gibs with a capital G!” for the same event |
-
-Missing lines stay silent. The mod never substitutes a respawn clip or prints the quip as text.
-
 To release, set `VERSION` in [Makefile](Makefile), run `make dist`, then commit and push. [Create a release](https://github.com/Jason2Brownlee/GibRush/releases/new) tagged `v<VERSION>` and attach `dist/gibrush-<VERSION>.zip`.
 
 </details>
