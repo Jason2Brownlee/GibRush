@@ -1,4 +1,4 @@
-GIB RUSH  0.9.12
+GIB RUSH  0.9.13
 A single-player Quake mod by Jason Brownlee
 
 One rocket launcher. Unlimited ammo. Up to six monsters where Quake
@@ -43,7 +43,8 @@ you quit Quake.
     impulse 207    Toggle the announcer and combat quips
     impulse 208    Toggle the red Bloodlust tint
 
-Both toggles take effect immediately and last for the current map.
+Both toggles apply to the current map. Muting the announcer leaves
+the streak and countdown messages on screen.
 
 https://github.com/Jason2Brownlee/GibRush
 Jason.Brownlee05@gmail.com

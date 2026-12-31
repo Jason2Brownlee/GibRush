@@ -16,6 +16,7 @@ float GR_FADE = 12;       // tint units per second
 .float gr_muted, gr_call_at, gr_call_ready, gr_pending;
 .float gr_pending_chain, gr_voice_until, gr_duck_until;
 .float gr_chain, gr_chain_until, gr_paused_at;
+.float gr_rank1, gr_rank2, gr_rank3, gr_rank4, gr_rank_at, gr_banner_until;
 .float gr_no_tint, gr_heat, gr_hold, gr_shade, gr_tint_at;
 .entity gr_lethal_rocket;
 .float gr_gibs;
@@ -210,14 +211,8 @@ string(float streak) GR_Milestone =
 	return string_null;
 };
 
-float(float n, float streak) GR_Priority =
+float(float n) GR_BlastPriority =
 {
-	// Pair the blast and streak tiers. A smaller hit must not displace
-	// a waiting Armageddon or Immortal call.
-	if (streak == 15) return 4;
-	if (streak == 10) return 3;
-	if (streak == 7) return 2;
-	if (streak == 5) return 1;
 	if (n >= 15) return 4;
 	if (n >= 12) return 3;
 	if (n >= 10) return 2;
@@ -226,10 +221,7 @@ float(float n, float streak) GR_Priority =
 
 string(float n, float streak) GR_Award =
 {
-	local string milestone;
 	if (n < 3) return string_null;
-	milestone = GR_Milestone(streak);
-	if (milestone) return milestone;
 	if (n >= 15) return "rush/armageddon.wav";
 	if (n >= 12) return "rush/obliterate.wav";
 	if (n >= 10) return "rush/carnage.wav";
@@ -298,7 +290,7 @@ void() GR_Fade =
 // Schedule after any monster death, including infighting and Chthon.
 void() GR_QueueCount =
 {
-	if (!GR_Active() || !gr_player || gr_player.gr_muted) return;
+	if (!GR_Active() || !gr_player) return;
 	if (total_monsters - killed_monsters <= 10)
 		gr_player.gr_count_at = time + GR_REACTION_DELAY;
 };
@@ -309,19 +301,29 @@ float() GR_AwaitingMonsters =
 		find(world, classname, "gr_ambush");
 };
 
+// Keep the text available even when the announcer is muted.
+void(entity p, float left) GR_CountBanner =
+{
+	if (left == 1) centerprint(p, "1 monster left");
+	else centerprint(p, ftos(left), " monsters left");
+	p.gr_banner_until = time + GR_CALL_GAP;
+	p.gr_progress_at = 0;
+};
+
 void() GR_Countdown =
 {
 	local float left, duration;
 	local string clip;
 
 	if (!self.gr_count_at || time < self.gr_count_at) return;
-	if (self.gr_muted || intermission_running)
+	if (intermission_running)
 	{
 		self.gr_count_at = 0;
 		return;
 	}
-	if (time < self.gr_call_ready) return;
-	if (self.gr_pending && GR_Priority(self.gr_pending, self.gr_pending_chain)) return;
+	if (time < self.gr_banner_until) return;
+	if (!self.gr_muted && time < self.gr_call_ready) return;
+	if (self.gr_pending && GR_BlastPriority(self.gr_pending)) return;
 	if (GR_AwaitingMonsters())
 	{
 		self.gr_count_at = time + 0.25;
@@ -341,6 +343,8 @@ void() GR_Countdown =
 
 	if (left) self.gr_last_count = left;
 	else self.gr_last_count = -1;
+	GR_CountBanner(self, left);
+	if (self.gr_muted) return;
 	self.gr_laugh_at = self.gr_pending = self.gr_blast_check = 0;
 	if (self.gr_breath_until > time)
 		sound(self, GR_BREATH, "misc/null.wav", 1, ATTN_NONE);
@@ -354,11 +358,13 @@ void() GR_Countdown =
 // PlayerPostThink before the queued last whisper plays.
 void() GR_EndCount =
 {
-	if (!gr_player || gr_player.gr_muted || gr_player.gr_last_count == -1) return;
+	if (!gr_player || gr_player.gr_last_count == -1) return;
 	if (total_monsters <= 0 || killed_monsters != total_monsters) return;
 	if (GR_AwaitingMonsters()) return;
 	gr_player.gr_count_at = 0;
 	gr_player.gr_last_count = -1;
+	GR_CountBanner(gr_player, 0);
+	if (gr_player.gr_muted) return;
 	sound(gr_player, GR_ANNOUNCER, "rush/left0.wav", 1, ATTN_NONE);
 };
 
@@ -381,7 +387,7 @@ void(entity p, float now) GR_RecordKill =
 		}
 		if (!p.gr_laugh_at && now >= p.gr_laugh_ready)
 		{
-			if (!GR_Priority(p.gr_pending, p.gr_pending_chain))
+			if (!GR_BlastPriority(p.gr_pending))
 				p.gr_pending = 0;
 			p.gr_laugh_at = now + GR_REACTION_DELAY;
 		}
@@ -393,7 +399,7 @@ void(entity p, float now) GR_RecordKill =
 	p.gr_kill1 = now + GR_LAUGH_WINDOW;
 };
 
-// Freeze gameplay timers, but discard queued sounds from the old life.
+// Keep earned ranks across respawns. Discard ordinary combat reactions.
 void() GR_PauseStreak =
 {
 	self.gr_paused_at = time;
@@ -432,7 +438,6 @@ void() GR_ToggleVoice =
 	self.impulse = 0;
 	self.gr_pending = 0;
 	self.gr_blast_check = 0;
-	self.gr_count_at = 0;
 	self.gr_muted = !self.gr_muted;
 	if (self.gr_muted)
 	{
@@ -455,17 +460,48 @@ void() GR_ToggleTint =
 		bprint("Bloodlust tint on\n");
 };
 
-void(entity p) GR_Banner =
+// A burst can earn the next rank before the last line finishes. Keep
+// the four ranks separate from replaceable single-rocket awards.
+void(entity p) GR_QueueRank =
 {
-	if (!p.netname) return;
-	if (p.gr_chain == 5) centerprint(p, "DOMINATION!");
-	else if (p.gr_chain == 7) centerprint(p, "RELENTLESS!");
-	else if (p.gr_chain == 10) centerprint(p, "GODLIKE!");
-	else if (p.gr_chain == 15) centerprint(p, "IMMORTAL!");
-	else return;
-	if (p.gr_quip_ready < time + cvar("scr_centertime"))
-		p.gr_quip_ready = time + cvar("scr_centertime");
-	p.gr_progress_at = 0;
+	p.gr_pending = 0;
+	if (!p.gr_rank1)
+	{
+		p.gr_rank1 = p.gr_chain;
+		p.gr_rank_at = time + GR_REACTION_DELAY;
+	}
+	else if (!p.gr_rank2) p.gr_rank2 = p.gr_chain;
+	else if (!p.gr_rank3) p.gr_rank3 = p.gr_chain;
+	else p.gr_rank4 = p.gr_chain;
+};
+
+// Show the earned rank when its own voice starts, even if the live
+// chain has advanced or expired. Leave time to read muted banners too.
+void() GR_ShowRank =
+{
+	local float rank;
+	if (time < self.gr_rank_at || time < self.gr_banner_until) return;
+	if (!self.gr_muted && time < self.gr_call_ready) return;
+	rank = self.gr_rank1;
+	self.gr_rank1 = self.gr_rank2;
+	self.gr_rank2 = self.gr_rank3;
+	self.gr_rank3 = self.gr_rank4;
+	self.gr_rank4 = 0;
+
+	if (rank == 5) centerprint(self, "DOMINATION!");
+	else if (rank == 7) centerprint(self, "RELENTLESS!");
+	else if (rank == 10) centerprint(self, "GODLIKE!");
+	else if (rank == 15) centerprint(self, "IMMORTAL!");
+	self.gr_banner_until = time + GR_CALL_GAP;
+	self.gr_progress_at = 0;
+	if (self.gr_muted) return;
+
+	sound(self, GR_ANNOUNCER, GR_Milestone(rank), 1, ATTN_NONE);
+	self.gr_call_ready = self.gr_banner_until;
+	self.gr_duck_until = time + 1.35;
+	self.gr_laugh_at = self.gr_blast_check = 0;
+	if (self.gr_quip_ready < time + cvar("scr_centertime"))
+		self.gr_quip_ready = time + cvar("scr_centertime");
 };
 
 // Pick from 1..count, skipping the previous choice without rerolling.
@@ -573,7 +609,6 @@ void(entity rocket) GR_GradeBlast =
 		p.gr_chain = 0;
 	p.gr_chain = p.gr_chain + 1;
 	p.gr_chain_until = time + GR_CHAIN_WINDOW;
-	GR_Banner(p);
 	if (!p.gr_no_tint)
 	{
 		p.gr_heat = GR_HeatAt(p, time) + 6 * n;
@@ -583,14 +618,14 @@ void(entity rocket) GR_GradeBlast =
 		p.gr_tint_at = 0;
 	}
 
-	if (p.gr_muted) return;
 	streak = p.gr_chain;
-	priority = GR_Priority(n, streak);
+	if (GR_Milestone(streak)) GR_QueueRank(p);
+	if (p.gr_rank1 || p.gr_muted) return;
+	priority = GR_BlastPriority(n);
 
-	// One slot only. A major call can wait out a laugh, and a newer
-	// milestone can replace it. Ordinary hits still expire quickly.
+	// Keep only the strongest pending blast while the voice is busy.
 	if (p.gr_pending && time <= p.gr_voice_until &&
-	    GR_Priority(p.gr_pending, p.gr_pending_chain) > priority)
+	    GR_BlastPriority(p.gr_pending) > priority)
 		return;
 	if (!priority && p.gr_laugh_at && (time < p.gr_call_ready ||
 	    time + GR_REACTION_DELAY > p.gr_laugh_at))
@@ -619,7 +654,7 @@ void() GR_PlayerLaugh =
 	if (time < self.gr_laugh_at || time < self.gr_call_ready)
 		return;
 
-	if (self.gr_pending && GR_Priority(self.gr_pending, self.gr_pending_chain))
+	if (self.gr_pending && GR_BlastPriority(self.gr_pending))
 		return;
 	self.gr_pending = self.gr_laugh_at = self.gr_blast_check = 0;
 	n = GR_PickVoice(9, self.gr_last_laugh);
@@ -740,10 +775,15 @@ void() GR_EffectsFrame =
 		self.gr_rain_at = 0;
 	}
 	GR_Fade();
-	GR_Countdown();
-	GR_Speak();
-	GR_Quips();
-	GR_PlayerLaugh();
+	if (self.gr_rank1)
+		GR_ShowRank();
+	else
+	{
+		GR_Countdown();
+		GR_Speak();
+		GR_Quips();
+		GR_PlayerLaugh();
+	}
 	GR_Heartbeat(time);
 	GR_IdleBreath();
 };

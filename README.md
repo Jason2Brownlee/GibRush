@@ -6,11 +6,11 @@
 
 One rocket launcher. Unlimited ammo. Up to six monsters where Quake put one.
 
-Fight your way to the exit in single-player Quake, or try to clear the map. The **Monsters** counter in the upper left shows the percentage killed. Reinforcements can knock that percentage back down just as you're closing in on 100%. Listen for the whispered countdown as you clear the map.
+Fight your way to the exit in single-player Quake, or try to clear the map. The **Monsters** counter in the upper left shows the percentage killed. Reinforcements can knock that percentage back down just as you're closing in on 100%. The announcer whispers how many monsters are left, and the count appears on screen.
 
 - Fire a rocket every 0.55 seconds. Direct hits and splash deal **4× damage** to monsters. Quad Damage stacks.
 - Weapon and ammo pickups are gone. Health, armor, keys and power-ups still matter.
-- Gib at least three monsters with one rocket for a multikill. Land another multikill within three seconds for **Bloodlust**.
+- Gib at least three monsters with one rocket for a multikill. Land another multikill within three seconds for **Bloodlust**. Streak banners appear at 5, 7, 10 and 15 multikills.
 - Your screen reddens and your heart pounds. Kill six monsters in four seconds and you might start laughing. Gibs can stick around for up to three minutes.
 - You always gib on death. You usually come back near the action with your keys, two seconds of protection and the monsters still after you.
 
