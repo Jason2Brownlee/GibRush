@@ -1,4 +1,4 @@
-VERSION   = 0.9.9
+VERSION   = 0.9.10
 QUAKE_DIR ?= $(HOME)/Games/Quake
 ifeq ($(shell uname),Darwin)
 QUAKE     ?= $(QUAKE_DIR)/QuakeSpasm-SDL2.app
@@ -77,7 +77,7 @@ run: install
 	$(LAUNCH) -window -width 1280 -height 720 $(START)
 
 play: install
-	$(LAUNCH) $(SIZE) $(MODE) +host_maxfps 60 $(START)
+	$(LAUNCH) $(SIZE) $(MODE) +host_maxfps 144 $(START)
 
 # Both ZIPs unpack into gibrush/ regardless of the checkout's name.
 stage:

@@ -20,7 +20,7 @@ float GR_FADE = 12;       // tint units per second
 .entity gr_lethal_rocket;
 .float gr_gibs;
 .float gr_blast_check, gr_blast_expire, gr_blast_ready, gr_last_joke;
-.float gr_spawn_until, gr_spawn_ready, gr_quip_ready;
+.float gr_quip_ready;
 
 // Channels 5 and 6 leave the player voice and award calls free.
 float GR_HEART = 5;
@@ -124,7 +124,7 @@ void(float now) GR_Heartbeat =
 };
 
 // Empty slots stay silent and never compete with awards or laughs.
-string gr_pack_clip, gr_joke1, gr_joke2, gr_joke3;
+string gr_joke1, gr_joke2, gr_joke3, gr_joke4;
 float gr_joke_count;
 
 // Pack the available clips into consecutive slots at map load so
@@ -134,14 +134,12 @@ void(string clip) GR_AddGibQuip =
 	gr_joke_count = gr_joke_count + 1;
 	if (gr_joke_count == 1) gr_joke1 = clip;
 	else if (gr_joke_count == 2) gr_joke2 = clip;
-	else gr_joke3 = clip;
+	else if (gr_joke_count == 3) gr_joke3 = clip;
+	else gr_joke4 = clip;
 };
 
 void() GR_PrecacheVoice =
 {
-#ifdef GR_HOLYCRAP
-	gr_pack_clip = precache_sound("rush/holycrap.wav");
-#endif
 #ifdef GR_LUDICROUS
 	GR_AddGibQuip(precache_sound("rush/ludicrous.wav"));
 #endif
@@ -150,6 +148,9 @@ void() GR_PrecacheVoice =
 #endif
 #ifdef GR_CAPITALG
 	GR_AddGibQuip(precache_sound("rush/capitalg.wav"));
+#endif
+#ifdef GR_HOLYCRAP
+	GR_AddGibQuip(precache_sound("rush/holycrap.wav"));
 #endif
 	precache_sound("rush/beat.wav");
 	precache_sound("rush/breath.wav");
@@ -313,7 +314,7 @@ void(entity p, float now) GR_RecordKill =
 void() GR_PauseStreak =
 {
 	self.gr_paused_at = time;
-	self.gr_blast_check = self.gr_spawn_until = 0;
+	self.gr_blast_check = 0;
 	if (time > self.gr_chain_until) self.gr_chain = 0;
 	if (self.gr_beat_at > time)
 		sound(self, GR_HEART, "misc/null.wav", 1, ATTN_NONE);
@@ -347,7 +348,7 @@ void() GR_ToggleVoice =
 {
 	self.impulse = 0;
 	self.gr_pending = 0;
-	self.gr_blast_check = self.gr_spawn_until = 0;
+	self.gr_blast_check = 0;
 	self.gr_muted = !self.gr_muted;
 	if (self.gr_muted)
 	{
@@ -442,34 +443,20 @@ void(string clip) GR_PlayLine =
 	self.gr_quip_ready = time + 6;
 };
 
-// Queue only after an actual arrival. The entry packs can finish before
-// sign-on, so defer playback until PlayerPostThink.
-void(entity p) GR_SpawnQuip =
-{
-	if (!gr_pack_clip || p.gr_muted || p.deadflag || p.health <= 0 || time < p.gr_spawn_ready)
-		return;
-	p.gr_spawn_until = time + 3;
-};
-
 // Wait for the current sound and any queued award. Use one reaction
 // per burst so a quip and a laugh do not play back to back.
 void() GR_Quips =
 {
-	if (!self.gr_spawn_until && !self.gr_blast_check) return;
-	if (time > self.gr_spawn_until) self.gr_spawn_until = 0;
-	if (time > self.gr_blast_expire) self.gr_blast_check = 0;
-	if (self.gr_muted || self.gr_pending ||
+	if (!self.gr_blast_check) return;
+	if (time > self.gr_blast_expire)
+	{
+		self.gr_blast_check = 0;
+		return;
+	}
+	if (time < self.gr_blast_check || self.gr_muted || self.gr_pending ||
 	    time < self.gr_call_ready || time < self.gr_quip_ready ||
 	    time < self.gr_breath_until)
 		return;
-	if (self.gr_spawn_until)
-	{
-		self.gr_spawn_until = self.gr_blast_check = self.gr_laugh_at = 0;
-		GR_PlayLine(gr_pack_clip);
-		self.gr_spawn_ready = time + 8;
-		return;
-	}
-	if (!self.gr_blast_check || time < self.gr_blast_check) return;
 	self.gr_blast_check = 0;
 	if (self.gr_laugh_at)
 	{
@@ -482,7 +469,8 @@ void() GR_Quips =
 	else self.gr_last_joke = GR_PickVoice(gr_joke_count, self.gr_last_joke);
 	if (self.gr_last_joke == 1) GR_PlayLine(gr_joke1);
 	else if (self.gr_last_joke == 2) GR_PlayLine(gr_joke2);
-	else GR_PlayLine(gr_joke3);
+	else if (self.gr_last_joke == 3) GR_PlayLine(gr_joke3);
+	else GR_PlayLine(gr_joke4);
 	self.gr_blast_ready = time + 6;
 };
 

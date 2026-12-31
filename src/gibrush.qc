@@ -24,7 +24,7 @@ float GR_GIB_COPIES = 2;        // 3 standard calls x 2 = 6 loose pieces
 float GR_GIB_LIFE = 180;        // seconds of game time, space permitting
 float GR_GIB_SPREAD = 380;      // horizontal speed, per axis
 
-float gr_extras, gr_returns, gr_map_pack, gr_heavy_entry;
+float gr_extras, gr_returns, gr_map_pack;
 float gr_normal, gr_triggered, gr_recycled;
 .float gr_best, gr_longest;
 entity gr_oldest, gr_newest;

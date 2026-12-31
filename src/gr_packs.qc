@@ -5,7 +5,6 @@
 // Run placement on a dedicated think tick, never inline in damage or
 // trigger code. A nested findradius would corrupt splash traversal.
 void() FoundTarget;
-void(entity p) GR_SpawnQuip;
 void(vector org) spawn_tfog;
 .entity gr_ticket;
 .float gr_seed_health, gr_packed, gr_source;
@@ -114,38 +113,6 @@ void(entity source) GR_CopyCombat =
 	self.th_die = source.th_die;
 };
 
-// Ogres, Death Knights, Fiends, Vores and Shamblers. Use starting
-// health so a wounded original still counts when it comes through a pad.
-float(entity monster) GR_Heavy =
-{
-	return monster.gr_seed_health >= 200 || monster.gr_full_health >= 200;
-};
-
-// A relay and a teleporter can both announce the same original. Count
-// each monster once, including mixed groups and successful wave arrivals.
-.float gr_noticed, gr_arrival1, gr_arrival2, gr_arrival3;
-.float gr_heavy1, gr_heavy2;
-void(entity p, entity monster) GR_NoticeArrival =
-{
-	local float crowd;
-	if (monster.gr_noticed || gr_packs_pending) return;
-	monster.gr_noticed = TRUE;
-	// Include this arrival. Four walkers in six seconds or three
-	// heavy walkers in four seconds qualify, even in a mixed pack.
-	crowd = p.gr_arrival3 && time <= p.gr_arrival3 + 6;
-	if (GR_Heavy(monster))
-	{
-		if (p.gr_heavy2 && time <= p.gr_heavy2 + 4)
-			crowd = TRUE;
-		p.gr_heavy2 = p.gr_heavy1;
-		p.gr_heavy1 = time;
-	}
-	if (crowd) GR_SpawnQuip(p);
-	p.gr_arrival3 = p.gr_arrival2;
-	p.gr_arrival2 = p.gr_arrival1;
-	p.gr_arrival1 = time;
-};
-
 void(entity source, float wave) GR_WakeCopy =
 {
 	GR_CopyCombat(source);
@@ -180,7 +147,6 @@ void(entity source, float wave) GR_WakeCopy =
 	self.nextthink = self.nextthink + random() * 0.5;
 	total_monsters = total_monsters + 1;
 	gr_extras = gr_extras + 1;
-	GR_NoticeArrival(gr_player, self);
 };
 
 // Check the actual landing spot and the next quarter-second of motion.
@@ -261,7 +227,7 @@ float(float left, entity avoid, float wave) GR_Fill =
 void(float triggered) GR_AddPack =
 {
 	local entity goal;
-	local float left, added;
+	local float left;
 
 	if (gr_extras - gr_reinforced >= GR_EXTRA_LIMIT)
 		return;
@@ -282,10 +248,7 @@ void(float triggered) GR_AddPack =
 	if (!triggered && self.groundentity != world)
 		return;
 	self.gr_packed = TRUE;
-	// At map load, look for one heavy pack of three or more. Do not
-	// combine unrelated monsters placed in different parts of the map.
-	added = left - GR_Fill(left, gr_player, FALSE);
-	if (!triggered && added >= 2 && GR_Heavy(self)) gr_heavy_entry = TRUE;
+	GR_Fill(left, gr_player, FALSE);
 };
 
 void() GR_SendTotal =
@@ -313,7 +276,6 @@ void() GR_EntryPackThink =
 	{
 		if (gr_extras) GR_SendTotal();
 		GR_EntryReport();
-		if (gr_extras >= 100 || gr_heavy_entry) GR_SpawnQuip(gr_player);
 	}
 };
 
@@ -384,9 +346,6 @@ void(entity source) GR_QueueAmbush =
 {
 	local entity timer;
 	if (!gr_placed) return;
-	// Even when the pack limit is reached, the original still arrived.
-	if (source.gr_seed_health && source.health > 0 && (source.flags & FL_MONSTER))
-		GR_NoticeArrival(gr_player, source);
 	if (gr_map_pack <= 1 || gr_extras - gr_reinforced >= GR_EXTRA_LIMIT)
 		return;
 	// Clones never receive gr_seed_health. Repeat use and teleport events
