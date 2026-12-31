@@ -10,7 +10,7 @@ float GR_WAVE_SIZE = 4;
 float GR_WAVE_GAP = 1.8;        // seconds between individual arrivals
 float GR_WAVE_LIMIT = 12;       // waves per map, including failed placements
 float GR_WAVE_CLEARANCE = 192;
-float gr_reinforced, gr_waves, gr_wave_kills;
+float gr_waves, gr_wave_kills;
 float GR_START_CLEARANCE = 128;
 float GR_ROCKET_DAMAGE = 4;     // monsters only, after stock splash falloff
 float GR_ROCKET_DELAY = 0.55;
@@ -24,13 +24,10 @@ float GR_GIB_COPIES = 2;        // 3 standard calls x 2 = 6 loose pieces
 float GR_GIB_LIFE = 180;        // seconds of game time, space permitting
 float GR_GIB_SPREAD = 380;      // horizontal speed, per axis
 
-float gr_extras, gr_returns, gr_map_pack;
-float gr_normal, gr_triggered, gr_recycled;
-.float gr_best, gr_longest;
 entity gr_oldest, gr_newest;
 .entity gr_after;
 .float gr_expires;
-float gr_live, gr_peak, gr_burst, gr_frame, gr_skipped;
+float gr_live, gr_burst, gr_frame;
 .float dmgtime; // moved from client.qc so GR_Respawn can reset it
 .float gr_return_at, gr_safe_until;
 
@@ -119,41 +116,6 @@ void() GR_Respawn =
 	PutClientInServer();
 	self.gr_safe_until = time + GR_SPAWN_GRACE;
 	self.attack_finished = time + 0.3;
-	gr_returns = gr_returns + 1;
-};
-
-// Use the map's actual difficulty-filtered total. A later ambush can
-// increase the numerator. A respawn never resets either counter.
-float() GR_Percent =
-{
-	if (gr_normal <= 0)
-		return 0;
-	return floor(100 * total_monsters / gr_normal + 0.5);
-};
-
-void() GR_ReportPopulation =
-{
-	bprint("Gib Rush | ", ftos(gr_normal), " original + ", ftos(gr_extras),
-		" extra = ", ftos(total_monsters), " monsters");
-	if (gr_normal > 0)
-		bprint(" (", ftos(GR_Percent()), "% of normal)");
-	bprint("\n");
-};
-
-// Put the pack report in the local console during sign-on. QuakeSpasm
-// clears notifications when loading ends, leaving the console history.
-// Only fixed words and numeric counts go into the command buffer.
-void() GR_EntryReport =
-{
-	localcmd("\necho Gib Rush | Pack size ");
-	localcmd(ftos(gr_map_pack));
-	localcmd(" | ");
-	localcmd(ftos(gr_normal));
-	localcmd(" original + ");
-	localcmd(ftos(gr_extras));
-	localcmd(" extra = ");
-	localcmd(ftos(total_monsters));
-	localcmd(" monsters\n");
 };
 
 // FIFO of non-solid heads and chunks. Never borrow .chain, which belongs
@@ -182,21 +144,11 @@ float() GR_ReserveDebris =
 		gr_frame = framecount;
 		gr_burst = 0;
 	}
-	if (gr_burst >= GR_BURST_LIMIT)
-	{
-		gr_skipped = gr_skipped + 1;
-		return FALSE;
-	}
+	if (gr_burst >= GR_BURST_LIMIT) return FALSE;
 	// Evict a single old piece so the next kill still produces fresh gibs.
-	if (gr_live >= GR_DEBRIS_LIMIT)
-	{
-		GR_DropOldest();
-		gr_recycled = gr_recycled + 1;
-	}
+	if (gr_live >= GR_DEBRIS_LIMIT) GR_DropOldest();
 	gr_burst = gr_burst + 1;
 	gr_live = gr_live + 1;
-	if (gr_live > gr_peak)
-		gr_peak = gr_live;
 	return TRUE;
 };
 
@@ -291,50 +243,12 @@ void() GR_Head =
 	}
 };
 
-// Keep the map's original setting separate from the next map's setting.
-// The engine retains temp1 across map changes and restart in this session.
-void() GR_Status =
-{
-	if (total_monsters > 0)
-	{
-		bprint("Killed ", ftos(killed_monsters), " of ", ftos(total_monsters),
-			" monsters (", ftos(GR_KillPercent()), "%)\n");
-	}
-	bprint("Pack size this map ");
-	bprint(ftos(gr_map_pack));
-	bprint(" | next map ");
-	bprint(ftos(GR_PackSize()));
-	bprint("\n");
-	GR_ReportPopulation();
-	bprint("Best rocket ", ftos(self.gr_best), " gibs | longest multikill streak ", ftos(self.gr_longest), "\n");
-	bprint("Extras from triggers ");
-	bprint(ftos(gr_triggered));
-	bprint(" | reinforcements ");
-	bprint(ftos(gr_reinforced));
-	bprint(" | respawns ");
-	bprint(ftos(gr_returns));
-	bprint("\nDebris live ");
-	bprint(ftos(gr_live));
-	bprint(" | peak ");
-	bprint(ftos(gr_peak));
-	bprint(" | recycled ");
-	bprint(ftos(gr_recycled));
-	bprint(" | skipped ");
-	bprint(ftos(gr_skipped));
-	bprint("\n");
-};
-
 // Single-player only. Never restart or change existing monsters on a keypress.
 void() GR_PackImpulse =
 {
 	local float n;
 	n = self.impulse - 200;
 	self.impulse = 0;
-	if (n == 0)
-	{
-		GR_Status();
-		return;
-	}
 	cvar_set("temp1", ftos(n));
 	bprint("Next pack size ");
 	bprint(ftos(GR_PackSize()));

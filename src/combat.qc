@@ -75,7 +75,9 @@ void(entity targ, entity attacker) Killed =
 // bump the monster counter
 	if (self.flags & FL_MONSTER)
 	{
+		GR_Unlight(self);
 		killed_monsters = killed_monsters + 1;
+		GR_QueueCount();
 		GR_WaveKill(attacker);
 		GR_RecordKill(attacker, time); // one monster, regardless of gib count
 		WriteByte (MSG_ALL, SVC_KILLEDMONSTER);

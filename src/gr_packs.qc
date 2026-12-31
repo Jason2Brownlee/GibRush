@@ -8,6 +8,7 @@ void() FoundTarget;
 void(vector org) spawn_tfog;
 .entity gr_ticket;
 .float gr_seed_health, gr_packed, gr_source;
+float gr_map_pack, gr_pack_copies; // Only pack copies consume the map limit.
 float gr_placed, gr_packs_pending, intermission_running;
 .float gr_full_health, gr_is_backup, gr_needed, gr_retry;
 .string gr_kind, gr_mesh;
@@ -124,13 +125,13 @@ void(entity source, float wave) GR_WakeCopy =
 		self.classname = source.gr_kind;
 		self.gr_is_backup = TRUE;
 		setmodel(self, source.gr_mesh);
-		gr_reinforced = gr_reinforced + 1;
 		// Stock visual splash and sound only. Never call spawn_tdeath.
 		// The monster is already in its final position when the fog appears.
 		spawn_tfog(self.origin);
 	}
 	else
 	{
+		gr_pack_copies = gr_pack_copies + 1;
 		self.classname = source.classname;
 		setmodel(self, source.model);
 	}
@@ -146,7 +147,6 @@ void(entity source, float wave) GR_WakeCopy =
 	}
 	self.nextthink = self.nextthink + random() * 0.5;
 	total_monsters = total_monsters + 1;
-	gr_extras = gr_extras + 1;
 };
 
 // Check the actual landing spot and the next quarter-second of motion.
@@ -195,7 +195,7 @@ float(float left, entity avoid, float wave) GR_Fill =
 		}
 		for (attempt = 0; attempt < count && left > 0; attempt = attempt + 1)
 		{
-			if (!wave && gr_extras - gr_reinforced >= GR_EXTRA_LIMIT)
+			if (!wave && gr_pack_copies >= GR_EXTRA_LIMIT)
 				break;
 			if (self == source)
 			{
@@ -229,7 +229,7 @@ void(float triggered) GR_AddPack =
 	local entity goal;
 	local float left;
 
-	if (gr_extras - gr_reinforced >= GR_EXTRA_LIMIT)
+	if (gr_pack_copies >= GR_EXTRA_LIMIT)
 		return;
 	left = gr_map_pack - 1;
 	if (left < 1 || self.gr_packed || !self.gr_seed_health || self.health <= 0)
@@ -272,11 +272,7 @@ void() GR_EntryPackThink =
 
 	// Sign-on sent the original count. Publish the final count just once.
 	gr_packs_pending = gr_packs_pending - 1;
-	if (!gr_packs_pending)
-	{
-		if (gr_extras) GR_SendTotal();
-		GR_EntryReport();
-	}
+	if (!gr_packs_pending && gr_pack_copies) GR_SendTotal();
 };
 
 // Queue only original walkers, once per map, after the items have settled.
@@ -287,7 +283,6 @@ void(entity start) GR_PlacePacks =
 	if (gr_placed || !GR_Active())
 		return;
 	gr_placed = TRUE;
-	gr_normal = total_monsters;
 	gr_start = start;
 	gr_player = self;
 	gr_map_pack = GR_PackSize();
@@ -307,8 +302,6 @@ void(entity start) GR_PlacePacks =
 			walker = nextent(walker);
 		}
 	}
-	if (!gr_packs_pending)
-		GR_EntryReport();
 };
 
 // A relay can fire during T_RadiusDamage or while a teleporter is moving
@@ -327,16 +320,11 @@ void() GR_AmbushThink =
 		if (source.health > 0 && source.movetype == MOVETYPE_STEP &&
 		    source.solid == SOLID_SLIDEBOX && (source.flags & FL_MONSTER))
 		{
-			before = gr_extras;
+			before = total_monsters;
 			self = source;
 			GR_AddPack(TRUE);
 			self = timer;
-			if (gr_extras > before)
-			{
-				gr_triggered = gr_triggered + (gr_extras - before);
-				// Sign-on already sent the total. Only count successful spawns.
-				GR_SendTotal();
-			}
+			if (total_monsters > before) GR_SendTotal();
 		}
 	}
 	remove(timer);
@@ -346,7 +334,7 @@ void(entity source) GR_QueueAmbush =
 {
 	local entity timer;
 	if (!gr_placed) return;
-	if (gr_map_pack <= 1 || gr_extras - gr_reinforced >= GR_EXTRA_LIMIT)
+	if (gr_map_pack <= 1 || gr_pack_copies >= GR_EXTRA_LIMIT)
 		return;
 	// Clones never receive gr_seed_health. Repeat use and teleport events
 	// for the same original collapse into at most one placement pass.

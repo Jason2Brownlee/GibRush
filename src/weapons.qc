@@ -1274,7 +1274,7 @@ void() W_WeaponFrame =
 	// GR: swallow number keys and both cycle commands even on cooldown.
 	if (GR_Active())
 	{
-		if (self.impulse >= 200 && self.impulse <= 206)
+		if (self.impulse >= 201 && self.impulse <= 206)
 			GR_PackImpulse();
 		else if (self.impulse == 207)
 			GR_ToggleVoice();
