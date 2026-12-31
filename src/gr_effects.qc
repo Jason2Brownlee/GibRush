@@ -5,7 +5,7 @@ float GR_REACTION_DELAY = 0.23; // let the blast subside
 float GR_ANNOUNCER = 7;
 float GR_CALL_GAP = 1.85; // longest call is 1.80 seconds
 float GR_CHAIN_WINDOW = 3;
-float GR_MAX_TINT = 80;   // Heat cap. GR_Tint applies half as much alpha.
+float GR_MAX_TINT = 80;   // Quake uses a 0..255 blend
 float GR_FADE = 12;       // tint units per second
 .float gr_rain_at, gr_laugh_at, gr_laugh_ready;
 .float gr_last_laugh, gr_last_scream, gr_last_return_call;
@@ -159,6 +159,7 @@ void() GR_PrecacheVoice =
 	precache_sound("rush/left3.wav");
 	precache_sound("rush/left2.wav");
 	precache_sound("rush/left1.wav");
+	precache_sound("rush/left0.wav");
 	precache_sound("rush/beat.wav");
 	precache_sound("rush/breath.wav");
 	precache_sound("rush/return1.wav");
@@ -244,99 +245,20 @@ string(float n, float streak) GR_Award =
 	return "rush/multi.wav";
 };
 
-// EF_DIMLIGHT also lights nearby walls. Limit it to two visible targets
-// near the crosshair and leave any pre-existing lights alone.
-entity gr_focus1, gr_focus2;
-.float gr_lit;
-.float gr_focus_at;
-
-void(entity target) GR_Unlight =
-{
-	if (!target || !target.gr_lit) return;
-	target.effects = target.effects - (target.effects & EF_DIMLIGHT);
-	target.gr_lit = FALSE;
-};
-
-void() GR_ClearFocus =
-{
-	GR_Unlight(gr_focus1);
-	GR_Unlight(gr_focus2);
-	gr_focus1 = gr_focus2 = world;
-};
-
-// Called only from PlayerPostThink, outside damage and findradius walks.
-void() GR_Focus =
-{
-	local entity m;
-	local vector eye, delta, aim;
-	local float score, first, second, depth;
-
-	GR_ClearFocus();
-	eye = self.origin + self.view_ofs;
-	makevectors(self.v_angle);
-	aim = v_forward;
-	first = second = 0.75;
-	m = findradius(eye, 960);
-	while (m)
-	{
-		if ((m.flags & FL_MONSTER) && m.health > 0 && m.takedamage &&
-		    m.modelindex && !(m.effects & (EF_DIMLIGHT | EF_BRIGHTLIGHT)))
-		{
-			delta = m.origin + (m.mins + m.maxs) * 0.5 - eye;
-			depth = delta * aim;
-			if (depth > 48)
-			{
-				score = depth / vlen(delta);
-				if (score > second)
-				{
-					traceline(eye, eye + delta, TRUE, self);
-					if (!trace_startsolid && trace_fraction == 1)
-					{
-						if (score > first)
-						{
-							gr_focus2 = gr_focus1;
-							second = first;
-							gr_focus1 = m;
-							first = score;
-						}
-						else
-						{
-							gr_focus2 = m;
-							second = score;
-						}
-					}
-				}
-			}
-		}
-		m = m.chain;
-	}
-	if (gr_focus1)
-	{
-		gr_focus1.gr_lit = TRUE;
-		gr_focus1.effects = gr_focus1.effects | EF_DIMLIGHT;
-	}
-	if (gr_focus2)
-	{
-		gr_focus2.gr_lit = TRUE;
-		gr_focus2.effects = gr_focus2.effects | EF_DIMLIGHT;
-	}
-};
-
 // Local single-player only. QuakeSpasm uses this blend in air, with its
 // normal contents colours taking precedence underwater. No fake damage.
 // Start on a fresh line. At map load the engine can leave an unterminated
 // command in the buffer. Only append the numeric alpha and a newline.
 void(float shade) GR_Tint =
 {
-	if (shade <= 0) GR_ClearFocus();
 	// Dedicated servers have no view commands.
 	if (!cvar("viewsize")) return;
 	if (shade <= 0)
 		localcmd("\nv_cshift 130 80 50 0\n");
 	else
 	{
-		localcmd("\nv_cshift 122 44 38 ");
-		localcmd(ftos(floor(shade * 0.5))); // at most 40/255
+		localcmd("\nv_cshift 110 0 0 ");
+		localcmd(ftos(shade));
 		localcmd("\n");
 	}
 };
@@ -362,13 +284,6 @@ void() GR_Fade =
 	shade = floor(GR_HeatAt(self, time));
 	if (!shade)
 		self.gr_heat = 0;
-	if (shade >= 24 && time >= self.gr_focus_at)
-	{
-		self.gr_focus_at = time + 0.2;
-		GR_Focus();
-	}
-	else if (shade < 24 && self.gr_shade >= 24)
-		GR_ClearFocus();
 	if (shade != self.gr_shade)
 	{
 		self.gr_shade = shade;
@@ -378,7 +293,7 @@ void() GR_Fade =
 
 // Only one pending count. A later kill supersedes it, even in one splash.
 // Wait for actual placements, since a blocked wave may add nothing.
-.float gr_count_at, gr_last_count;
+.float gr_count_at, gr_last_count; // 0 before the first call, -1 after the clear.
 
 // Schedule after any monster death, including infighting and Chthon.
 void() GR_QueueCount =
@@ -386,6 +301,12 @@ void() GR_QueueCount =
 	if (!GR_Active() || !gr_player || gr_player.gr_muted) return;
 	if (total_monsters - killed_monsters <= 10)
 		gr_player.gr_count_at = time + GR_REACTION_DELAY;
+};
+
+float() GR_AwaitingMonsters =
+{
+	return gr_packs_pending || find(world, classname, "gr_reinforcement") ||
+		find(world, classname, "gr_ambush");
 };
 
 void() GR_Countdown =
@@ -399,9 +320,9 @@ void() GR_Countdown =
 		self.gr_count_at = 0;
 		return;
 	}
-	if (time < self.gr_call_ready || gr_packs_pending) return;
+	if (time < self.gr_call_ready) return;
 	if (self.gr_pending && GR_Priority(self.gr_pending, self.gr_pending_chain)) return;
-	if (find(world, classname, "gr_reinforcement") || find(world, classname, "gr_ambush"))
+	if (GR_AwaitingMonsters())
 	{
 		self.gr_count_at = time + 0.25;
 		return;
@@ -412,12 +333,14 @@ void() GR_Countdown =
 	if (self.gr_last_count && left >= self.gr_last_count) return;
 	if (left == 10)     { clip = "rush/left10.wav"; duration = 2.1; }
 	else if (left == 5) { clip = "rush/left5.wav"; duration = 2.1; }
-	else if (left == 3) { clip = "rush/left3.wav"; duration = 1.35; }
-	else if (left == 2) { clip = "rush/left2.wav"; duration = 1.1; }
-	else if (left == 1) { clip = "rush/left1.wav"; duration = 1.2; }
+	else if (left == 3) { clip = "rush/left3.wav"; duration = 2.55; }
+	else if (left == 2) { clip = "rush/left2.wav"; duration = 2.4; }
+	else if (left == 1) { clip = "rush/left1.wav"; duration = 2.1; }
+	else if (left == 0) { clip = "rush/left0.wav"; duration = 2.15; }
 	else return;
 
-	self.gr_last_count = left;
+	if (left) self.gr_last_count = left;
+	else self.gr_last_count = -1;
 	self.gr_laugh_at = self.gr_pending = self.gr_blast_check = 0;
 	if (self.gr_breath_until > time)
 		sound(self, GR_BREATH, "misc/null.wav", 1, ATTN_NONE);
@@ -425,6 +348,18 @@ void() GR_Countdown =
 	sound(self, GR_ANNOUNCER, clip, 1, ATTN_NONE);
 	self.gr_call_ready = time + duration;
 	self.gr_duck_until = self.gr_call_ready;
+};
+
+// The finale counts Shub separately. An immediate exit can also stop
+// PlayerPostThink before the queued last whisper plays.
+void() GR_EndCount =
+{
+	if (!gr_player || gr_player.gr_muted || gr_player.gr_last_count == -1) return;
+	if (total_monsters <= 0 || killed_monsters != total_monsters) return;
+	if (GR_AwaitingMonsters()) return;
+	gr_player.gr_count_at = 0;
+	gr_player.gr_last_count = -1;
+	sound(gr_player, GR_ANNOUNCER, "rush/left0.wav", 1, ATTN_NONE);
 };
 
 // Called once per monster death, independently of rocket gib awards.
@@ -515,9 +450,9 @@ void() GR_ToggleTint =
 	self.gr_heat = self.gr_shade = 0;
 	GR_Tint(0);
 	if (self.gr_no_tint)
-		bprint("Bloodlust vision off for this map\n");
+		bprint("Bloodlust tint off for this map\n");
 	else
-		bprint("Bloodlust vision on\n");
+		bprint("Bloodlust tint on\n");
 };
 
 void(entity p) GR_Banner =

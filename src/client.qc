@@ -254,7 +254,11 @@ void() execute_changelevel =
 {
 	local entity	pos;
 
-	if (GR_Active()) GR_Tint(0);
+	if (GR_Active())
+	{
+		GR_Tint(0);
+		GR_EndCount();
+	}
 	intermission_running = 1;
 	
 // enforce a wait time before allowing changelevel

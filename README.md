@@ -11,7 +11,7 @@ Fight your way to the exit in single-player Quake, or try to clear the map. The 
 - Fire a rocket every 0.55 seconds. Direct hits and splash deal **4× damage** to monsters. Quad Damage stacks.
 - Weapon and ammo pickups are gone. Health, armor, keys and power-ups still matter.
 - Gib at least three monsters with one rocket for a multikill. Land another multikill within three seconds for **Bloodlust**.
-- Your heart pounds, the screen takes on a light red tint and monsters near your crosshair light up. Kill six monsters in four seconds and you might start laughing. Gibs can stick around for up to three minutes.
+- Your screen reddens and your heart pounds. Kill six monsters in four seconds and you might start laughing. Gibs can stick around for up to three minutes.
 - You always gib on death. You usually come back near the action with your keys, two seconds of protection and the monsters still after you.
 
 <details>

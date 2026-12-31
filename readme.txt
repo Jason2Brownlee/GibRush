@@ -1,4 +1,4 @@
-GIB RUSH  0.9.11
+GIB RUSH  0.9.12
 A single-player Quake mod by Jason Brownlee
 
 One rocket launcher. Unlimited ammo. Up to six monsters where Quake
@@ -6,7 +6,6 @@ put one. Fight your way to the exit or go for 100% kills.
 
 Rockets deal 4x damage to monsters. Gib three or more with one shot
 for a multikill. Chain multikills within three seconds for Bloodlust.
-As the screen turns red, monsters near your crosshair light up.
 
 Reinforcements can teleport in and knock your kill percentage back
 down. If you die, you respawn near the action with your keys.
@@ -42,7 +41,7 @@ apply them now and start the current map over. Pack size lasts until
 you quit Quake.
 
     impulse 207    Toggle the announcer and combat quips
-    impulse 208    Toggle Bloodlust tint and monster lights
+    impulse 208    Toggle the red Bloodlust tint
 
 Both toggles take effect immediately and last for the current map.
 

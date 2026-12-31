@@ -117,6 +117,7 @@ void() finale_1 =
 		// Shub counts toward the map total but has no FL_MONSTER flag.
 		killed_monsters = killed_monsters + 1;
 		WriteByte(MSG_ALL, SVC_KILLEDMONSTER);
+		GR_EndCount();
 		GR_Tint(0);
 	}
 	intermission_running = 1;
